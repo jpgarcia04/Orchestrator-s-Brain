@@ -1,6 +1,7 @@
 # ADR-0036 — Inventario global antes de reconciliar documentos
 
 - Estado: implementada en `codex/identidad-entre-bibliotecas`; pendiente de revisión de PR.
+- Nota de estado (2026-11-30): fusionada en `main` el 2026-10-11 (PR #3).
 - Fecha: 2026-10-11.
 
 ## Problema

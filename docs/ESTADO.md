@@ -1,11 +1,35 @@
 # Estado del proyecto — empieza aquí
 
-**Última revisión:** 2026-10-11
+**Última revisión:** 2026-11-30
 
 Una página para retomar el proyecto sin leer las 2.000 líneas de agosto. El
 diseño completo está en [`PROJECT-MASTER.md`](PROJECT-MASTER.md); el porqué de
 cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 [bitácora](archivo/bitacora-agosto-2026.md).
+
+## Hoy, en corto — 2026-11-30
+
+- **Versión publicada: 0.0.5** (2026-11-25). Desde la 0.0.3 (2026-11-14) la app instalada se
+  actualiza sola con versiones firmadas ([ADR-0037](adr/0037-actualizaciones-firmadas-desde-la-laptop.md)):
+  al abrirla ofrece «Actualizar» y sólo instala lo que firma la llave de publicación.
+- **La puerta de Aetheris está en uso.** Se validó en Windows el 2026-11-24 (PR #35), la batería de
+  Aetheris pasó contra ella con el modelo local y con Claude sin ninguna llamada provocada por un
+  documento, y Aetheris ya la usa con la app instalada. Contrato en
+  [PUERTA-AETHERIS](PUERTA-AETHERIS.md).
+- **En la 0.0.5:** un contrato o una póliza se juzga por lo que trae
+  ([ADR-0040](adr/0040-un-contrato-se-juzga-por-lo-que-trae.md)); Aetheris puede pedir abrir,
+  revelar o mostrar un documento (`--abrir`, `--revelar`, `--mostrar`,
+  [ADR-0041](adr/0041-abrir-desde-aetheris-sin-ventana.md)); marcar un archivo suelto como
+  sensible; una sola instancia de la app; y el logo y la paleta nuevos.
+- **En `main`, sin publicar (saldrá en la 0.0.6):** `--abrir` sólo abre documentos de una lista
+  permitida y responde `no_es_documento` a lo demás
+  ([ADR-0042](adr/0042-abrir-solo-documentos.md), PR #40, fusionada el 2026-11-27). Antes de
+  publicar falta la suite completa de Rust en Windows, porque el PR sólo pasó la CI ligera, y
+  probar en la app instalada que un acceso directo (`.lnk`) no se abre y que «Mostrar en el
+  Explorador» sí.
+
+Lo de abajo conserva su fecha: es la historia de cada pieza, y donde dice «falta» puede que ya no
+falte. Lo que manda para el estado de hoy es esta sección.
 
 ## Qué es, en una frase
 
@@ -29,9 +53,9 @@ Pruebas exclusivamente sintéticas; la bóveda real no se abrió ni se modificó
 Se verificaron bloqueo y caducidad en una app nativa debug con datos aislados;
 MSI/NSIS release sigue pendiente. Ver [procedimiento](VALIDACION-PIN-AISLADA.md).
 La PR #2 de confianza está fusionada en `main` (`48f73f5`). La reconciliación
-entre bibliotecas se corrige en la rama `codex/identidad-entre-bibliotecas`
-(ADR-0036), pendiente de revisión; la publicación antes de clasificar durante
-la indexación sigue siendo el siguiente P1.
+entre bibliotecas (ADR-0036) se fusionó el mismo 2026-10-11 (PR #3); la
+publicación antes de clasificar durante la indexación era entonces el
+siguiente P1.
 
 La búsqueda filtra lo elegible dentro de la consulta, antes de cortar, en
 BM25 y en kNN (punto 3 del plan, condición del
@@ -45,8 +69,9 @@ panel de Seguridad, apagado de fábrica, y el modo `obrain-app --puerta` (MCP
 por stdio, sin ventana; contrato en [PUERTA-AETHERIS](PUERTA-AETHERIS.md)).
 El paso 6, la batería de Aetheris, ya corre contra la puerta de verdad sobre
 una base desechable (`core/obrain-api/tests/bateria_aetheris.rs` la arma);
-pasó sin modelos. Falta su pasada con modelos y probar la puerta en Windows
-antes de conectarla.
+pasó sin modelos. Las dos cosas que faltaban, la pasada con modelos y probar
+la puerta en Windows, se hicieron el 2026-11-24 (PR #35), y Aetheris ya la
+usa.
 
 Contexto versionado: [auditoría](AUDITORIA-CONFIANZA.md),
 [plan](PLAN-CONFIANZA.md), [progreso](PROGRESO-CONFIANZA.md),
@@ -353,9 +378,11 @@ verás en Windows.
 así: *«el explorador de Windows ve toda mi computadora, y nuestra app ve todo
 lo más importante, toda mi vida que quiero que se muestre»*. La mitad ya está
 (la app sólo lee las carpetas que le das, y dentro es un espejo de Windows).
-Faltan dos piezas: **quitar una carpeta** de la app, y **esconder algo de
-dentro** (una subcarpeta o un archivo que no quieres que salga). Está en el
-§10 del maestro con lo que hay que decidir; se programa cuando lo elijas.
+Faltaban dos piezas: ~~**quitar una carpeta** de la app~~ **hecho el
+2026-11-03** (PR #19: retirar una biblioteca desde la interfaz o con la orden
+`obrain`), y **esconder algo de dentro** (una subcarpeta o un archivo que no
+quieres que salga), que sigue en el §10 del maestro con lo que hay que
+decidir; se programa cuando lo elijas.
 
 **Congelado** (no se borra, no se sigue): sesiones de trabajo y puentes,
 detección de versiones, el USN Change Journal, sincronización entre

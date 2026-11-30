@@ -2,6 +2,8 @@
 
 - **Estado:** Propuesta (2026-11-26, desde el proyecto Ecosistema). Pendiente de que JP la acepte al
   revisar el PR que la construye.
+- **Nota de estado (2026-11-30):** JP fusionó ese PR (#40) el 2026-11-27, así que queda aceptada.
+  Sale en la 0.0.6, que aún no se publica.
 - **Fecha:** 2026-11-26
 - **Amplía:** [ADR-0041](0041-abrir-desde-aetheris-sin-ventana.md). `--revelar`, `--mostrar`, la
   puerta MCP y `SoloNormal` no cambian.
