@@ -1,6 +1,8 @@
 # ADR-0037 — Actualizaciones firmadas, publicadas desde la laptop
 
 - Estado: implementada en `feat/actualizaciones`; pendiente de la primera publicación real.
+- Nota de estado (2026-11-30): fusionada (PR #21) y publicada por primera vez con la 0.0.3
+  (2026-11-14); la última publicada es la 0.0.5 (2026-11-25).
 - Fecha: 2026-11-13.
 
 ## Problema

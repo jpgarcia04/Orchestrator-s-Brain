@@ -9,7 +9,7 @@
 ---
 
 [![Licencia](https://img.shields.io/badge/licencia-MIT-blue?style=for-the-badge)](LICENSE)
-[![Versión](https://img.shields.io/badge/versión-0.0.2-orange?style=for-the-badge)](#estado-actual-del-producto)
+[![Versión](https://img.shields.io/badge/versión-0.0.5-orange?style=for-the-badge)](#estado-actual-del-producto)
 [![Núcleo](https://img.shields.io/badge/núcleo-Rust%202024-red?style=for-the-badge)](#arquitectura-técnica)
 [![Frontend](https://img.shields.io/badge/interfaz-Tauri%20v2%20%7C%20Svelte%205-purple?style=for-the-badge)](#arquitectura-técnica)
 [![Local First](https://img.shields.io/badge/privacidad-100%25%20local%20%7C%20SQLCipher-green?style=for-the-badge)](#privacidad-como-principio-no-negociable)
@@ -96,7 +96,7 @@ Puedes marcar carpetas enteras (como `Documentos de Identidad`) para que todo su
 
 Orchestrator's Brain es un proyecto real, en desarrollo activo y con arquitectura formal documentada. Distinguimos de forma transparente lo implementado de lo planificado:
 
-### ✅ Implementado y verificado (Versión 0.0.2)
+### ✅ Implementado y verificado (Versión 0.0.5)
 - [x] Modelo de datos bitemporal inmutable basado en un log maestro de aserciones.
 - [x] Cifrado en reposo con SQLCipher, protección de llaves con Windows DPAPI y clave mnemónica de recuperación.
 - [x] Bloqueo por PIN con revocación inmediata en memoria y en consultas del núcleo.
@@ -108,10 +108,11 @@ Orchestrator's Brain es un proyecto real, en desarrollo activo y con arquitectur
 - [x] Rechazo de bases incompletas antes de escribir (`apertura_segura`).
 - [x] Suite de más de 450 pruebas automatizadas en Rust y TypeScript.
 - [x] Política permanente de CI en 3 niveles con verificaciones ligeras en Linux.
+- [x] Actualizaciones firmadas: la app instalada ofrece la versión nueva al abrirse y sólo instala lo que firma la llave de publicación.
+- [x] Puerta de Aetheris (`obrain-app --puerta`): MCP por stdio, sólo lectura y sólo de lo normal ya clasificado, apagada de fábrica y encendida desde Seguridad › Aetheris. Probada en Windows, pasó la batería de ataques de Aetheris con una base sintética y Aetheris ya la usa. Contrato en [`docs/PUERTA-AETHERIS.md`](docs/PUERTA-AETHERIS.md).
 
 ### ⚠️ Implementado con limitaciones conocidas
 - **Búsqueda semántica vectorial:** El crate `core/obrain-embed` implementa la vectorización y búsqueda por significado con modelos ONNX (`multilingual-e5-small`). Funciona de forma totalmente local, pero requiere descargar previamente el modelo ONNX a `%USERPROFILE%\.obrain\models`.
-- **Puerta de Aetheris (`obrain-app --puerta`):** MCP por stdio, sólo lectura y sólo de lo normal ya clasificado, apagada de fábrica y encendida desde Seguridad › Aetheris. Todavía no se conecta: falta probarla en Windows y pasar la batería de ataques de Aetheris con una base sintética. Contrato en [`docs/PUERTA-AETHERIS.md`](docs/PUERTA-AETHERIS.md).
 - **Firma digital del instalador Windows (MSI):** El paquete MSI se compila con WiX Toolset y ha sido verificado en pruebas de instalación limpia y actualización desde 0.0.1. Actualmente se genera sin certificado comercial Authenticode (`--no-sign`), por lo que Windows SmartScreen puede mostrar una advertencia informativa durante la instalación manual.
 
 ### ⏳ Planificado en el Roadmap

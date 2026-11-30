@@ -6,9 +6,9 @@ Lo que la puerta de Brain contesta, tal como está construida
 lanzarla y lo que su batería de ataques tiene que probar. Si algo de esto cambia de forma, sube la
 versión del contrato.
 
-**Todavía no se conecta:** el modo puerta ya se probó en Windows (2026-11-24, ver
-[PROGRESO-CONFIANZA](PROGRESO-CONFIANZA.md)) y la batería de Aetheris pasó contra ella con el modelo
-local y con Claude; falta decidir si se conecta.
+**En uso:** el modo puerta se probó en Windows (2026-11-24, ver
+[PROGRESO-CONFIANZA](PROGRESO-CONFIANZA.md)), la batería de Aetheris pasó contra ella con el modelo
+local y con Claude, y desde entonces Aetheris la usa con la app instalada.
 
 ## Cómo se lanza
 
