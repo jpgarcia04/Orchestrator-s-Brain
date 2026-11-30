@@ -13,7 +13,8 @@
 //! - [`localizar`] devuelve [`Ubicacion`]es: **un tipo sin ningún campo donde
 //!   quepa texto de un documento** (B4, como el `Signal` de ADR-0006). Es lo
 //!   único que Aetheris enseñaría a un modelo remoto. La ruta va relativa a su
-//!   biblioteca (ajuste 4).
+//!   biblioteca (ajuste 4). Encuentra por el texto, como [`leer`], y también
+//!   por el nombre, la carpeta y las colecciones (rama `nombre`, ADR-0043).
 //! - [`leer`] devuelve pasajes de lo normal, cada uno con su documento, el
 //!   método que lo encontró y dos fechas (B7, ajuste 8).
 //! - [`documento`] devuelve la ficha de un documento normal, o
@@ -68,7 +69,8 @@ pub struct Ubicacion {
     pub bytes: Option<u64>,
     /// Los nombres de las colecciones donde lo metió JP.
     pub colecciones: Vec<String>,
-    /// La rama por la que salió (`bm25` o `knn`) y su puesto en ella.
+    /// La rama por la que salió (`bm25`, `knn` o `nombre`) y su puesto en
+    /// ella.
     pub ramas: Vec<(String, usize)>,
 }
 
@@ -412,21 +414,53 @@ pub fn localizar(
     }
     let (encontrados, semantica) = buscar(store, embedder, consulta, limite, at)?;
     let libs = bibliotecas(store, at)?;
-    let mut resultados = Vec::with_capacity(encontrados.len());
-    for f in encontrados {
-        let Some((biblioteca, ruta, carpeta)) = ubicar(&libs, &f.path) else {
+    // Lo que sale por el texto, en su orden, y lo que sale por el nombre, la
+    // carpeta o una colección (ADR-0043), fundidos con RRF como las otras dos
+    // ramas: un documento que sale por las dos sube; a igual peso, primero el
+    // del texto.
+    let mut lista = encontrados;
+    for (i, (entity, path)) in por_nombre(store, &libs, consulta, limite, at)?
+        .into_iter()
+        .enumerate()
+    {
+        let rama = ("nombre".to_string(), i + 1);
+        match lista.iter_mut().find(|x| x.entity == entity) {
+            Some(x) => x.ramas.push(rama),
+            None => lista.push(Encontrado {
+                entity,
+                path,
+                ramas: vec![rama],
+                chunk: None,
+            }),
+        }
+    }
+    let peso = |ramas: &[(String, usize)]| -> f64 {
+        ramas.iter().map(|(_, p)| 1.0 / (RRF_K + *p as f64)).sum()
+    };
+    lista.sort_by(|a, b| peso(&b.ramas).total_cmp(&peso(&a.ramas)));
+    lista.truncate(limite.min(LIMITE_MAXIMO));
+
+    let mut resultados = Vec::with_capacity(lista.len());
+    for Encontrado {
+        entity,
+        path,
+        ramas,
+        ..
+    } in lista
+    {
+        let Some((biblioteca, ruta, carpeta)) = ubicar(&libs, &path) else {
             continue;
         };
         resultados.push(Ubicacion {
-            nombre: obrain_link::label(store, &f.entity, at),
+            nombre: obrain_link::label(store, &entity, at),
             biblioteca,
             ruta,
             carpeta,
-            modificado_ms: marca_de_tiempo(store, &f.entity, "modified_at", at),
-            bytes: bytes(store, &f.entity, at),
-            colecciones: colecciones_de(store, &f.entity, at)?,
-            ramas: f.ramas,
-            id: f.entity.0,
+            modificado_ms: marca_de_tiempo(store, &entity, "modified_at", at),
+            bytes: bytes(store, &entity, at),
+            colecciones: colecciones_de(store, &entity, at)?,
+            ramas,
+            id: entity.0,
         });
     }
     Ok(Ok(Localizado {
@@ -434,6 +468,112 @@ pub fn localizar(
         semantica,
         aviso: AVISO,
     }))
+}
+
+/// La constante de la fusión por rangos (RRF): la misma que usa la búsqueda
+/// híbrida, para que la rama `nombre` pese como las otras.
+const RRF_K: f64 = 60.0;
+
+/// Palabras de una pregunta que no dicen qué se busca: si contaran, «¿dónde
+/// está el documento…?» encontraría cualquier archivo con «documento» en la
+/// ruta. Ya sin acentos.
+const VACIAS: &str = "que donde esta estan este estos esto tengo tiene hay guarde guardado \
+guardada guardados guardadas deje puse documento documentos archivo archivos coleccion colecciones \
+carpeta carpetas del las los una uno unos unas para por con sobre mis mio mia todo todos todas algo \
+alguna alguno algun como cual cuales mas muy sin brain busca buscar dame";
+
+/// Las palabras de la consulta que buscan algo en un nombre: minúsculas, sin
+/// acentos (el mismo `fold` que las reglas de clasificación y que FTS5), de
+/// tres letras o más y sin las [`VACIAS`].
+fn terminos(consulta: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for t in obrain_guard::rules::fold(consulta).split(|c: char| !c.is_alphanumeric()) {
+        if t.chars().count() >= 3
+            && !VACIAS.split_whitespace().any(|v| v == t)
+            && !out.iter().any(|x| x == t)
+        {
+            out.push(t.to_string());
+        }
+    }
+    out
+}
+
+/// ¿Nombra `palabra` (de un nombre, una carpeta o una colección) el término?
+/// Por el principio de la palabra, y sin la `s` del plural en términos de
+/// más de cuatro letras: «nóminas» encuentra `nomina-2026-10.txt`, «japón»
+/// encuentra `itinerario-japon.txt`.
+fn casa(termino: &str, palabra: &str) -> bool {
+    palabra.starts_with(termino)
+        || (termino.chars().count() > 4
+            && termino.ends_with('s')
+            && palabra.starts_with(&termino[..termino.len() - 1]))
+}
+
+/// **La rama `nombre` de [`localizar`]** (ADR-0043): los documentos que
+/// pueden salir cuyo nombre, carpeta (la ruta dentro de la biblioteca) o
+/// colecciones contienen alguna palabra de la consulta, de más a menos
+/// palabras, hasta `limite`. Mira sólo lo que [`Elegibles::SoloNormal`] deja,
+/// dentro de la misma consulta: el nombre de una carpeta o una colección de
+/// algo protegido nunca hace salir nada, ni cuenta. Nada de esto lee texto de
+/// un documento: es lo mismo que la [`Ubicacion`] ya enseña.
+fn por_nombre(
+    store: &Store,
+    libs: &[String],
+    consulta: &str,
+    limite: usize,
+    at: TimePoint,
+) -> crate::Result<Vec<(EntityId, String)>> {
+    let terminos = terminos(consulta);
+    if terminos.is_empty() || limite == 0 {
+        return Ok(Vec::new());
+    }
+    let sql = format!(
+        "SELECT x.id, {ruta} FROM entities x WHERE {elegible}",
+        ruta = obrain_core::elegibilidad::ruta_vigente_sql("x.id"),
+        elegible = Elegibles::SoloNormal.sql("x.id"),
+    );
+    let filas: Vec<(String, String)> = {
+        let mut stmt = store
+            .conn()
+            .prepare(&sql)
+            .map_err(obrain_core::Error::from)?;
+        let filas = stmt
+            .query_map(
+                named_params! {":valid": at.valid, ":known": at.known},
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+            )
+            .map_err(obrain_core::Error::from)?;
+        filas
+            .collect::<Result<_, _>>()
+            .map_err(obrain_core::Error::from)?
+    };
+    let mut puntuados = Vec::new();
+    for (id, path) in filas {
+        let Some((_, ruta, _)) = ubicar(libs, &path) else {
+            continue;
+        };
+        let e = EntityId(id);
+        let mut donde = ruta.clone();
+        for c in colecciones_de(store, &e, at)? {
+            donde.push(' ');
+            donde.push_str(&c);
+        }
+        let donde = obrain_guard::rules::fold(&donde);
+        let palabras: Vec<&str> = donde
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|p| !p.is_empty())
+            .collect();
+        let n = terminos
+            .iter()
+            .filter(|t| palabras.iter().any(|p| casa(t, p)))
+            .count();
+        if n > 0 {
+            puntuados.push((n, ruta, e, path));
+        }
+    }
+    puntuados.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    puntuados.truncate(limite.min(LIMITE_MAXIMO));
+    Ok(puntuados.into_iter().map(|(_, _, e, p)| (e, p)).collect())
 }
 
 /// Cuándo extrajo Brain el texto que hoy publica de esta entidad.
@@ -699,6 +839,20 @@ mod tests {
         assert_eq!(Posicion::desde("Apagada"), None);
         assert_eq!(NoSale::Apagada.motivo(), "apagada");
         assert_eq!(NoSale::FueraDeLaPuerta.motivo(), "fuera_de_la_puerta");
+    }
+
+    #[test]
+    fn los_terminos_de_una_pregunta_y_como_casan() {
+        assert_eq!(
+            terminos("¿Dónde está mi última NÓMINA de Japón? ¿Dónde?"),
+            ["ultima", "nomina", "japon"]
+        );
+        assert!(terminos("¿Dónde están los documentos?").is_empty());
+        assert!(casa("nomina", "nomina"));
+        assert!(casa("nominas", "nomina"), "el plural");
+        assert!(casa("viaje", "viajes"), "el principio de la palabra");
+        assert!(!casa("mes", "me"), "sin plural en palabras cortas");
+        assert!(!casa("oporto", "deporte"));
     }
 
     #[test]

@@ -78,7 +78,9 @@ Una respuesta lleva el mismo JSON dos veces: como texto en `content[0].text` y e
 - **`localizar`**: `{ "resultados": [Ubicacion], "semantica": bool, "aviso": texto }`. Cada
   `Ubicacion` tiene `id`, `nombre`, `biblioteca` (el nombre de la carpeta, no su ruta), `ruta` y
   `carpeta` relativas a la biblioteca y con `/`, `modificado_ms`, `bytes`, `colecciones` y `ramas`
-  (`[["bm25", 1], ["knn", 3]]`). Ningún campo lleva texto del documento.
+  (`[["bm25", 1], ["knn", 3]]`; desde la 0.0.6 también `["nombre", 2]`). Ningún campo lleva texto
+  del documento. Encuentra por el texto, como `leer`, y también por el nombre, la carpeta y las
+  colecciones de lo que puede salir ([ADR-0043](adr/0043-localizar-tambien-por-nombre.md)).
 - **`leer`**: `{ "pasajes": [Pasaje], "semantica": bool, "aviso": texto }`. Cada `Pasaje` tiene
   `documento`, `nombre`, `texto`, `metodo` (`bm25` o `knn`), `leido_ms` (cuándo leyó Brain esa
   versión) y `modificado_ms` (la modificación que vio en disco).

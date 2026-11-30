@@ -163,6 +163,98 @@ fn localizar_no_lleva_texto_ni_rutas_completas_ni_lo_protegido() {
     assert!(!json.replace("\\\\", "/").contains(&raiz), "{json}");
 }
 
+/// ADR-0043: `localizar` también encuentra por el nombre, la carpeta y las
+/// colecciones, aunque la palabra no esté en el texto; sólo entre lo que puede
+/// salir, y sin cambiar `leer`.
+#[test]
+fn localizar_encuentra_por_nombre_carpeta_y_coleccion_solo_entre_lo_normal() {
+    let p = Prueba::nueva("nombre");
+    p.archivo(
+        "Viajes/tarjeta-embarque-oporto.txt",
+        "Vuelo sintético GV 2318, puerta B14, asiento 17C.",
+    );
+    p.archivo(
+        "Viajes/hotel.txt",
+        "Reserva sintética de dos noches con desayuno.",
+    );
+    // Lo protegido se llama igual: no puede salir ni contar.
+    p.archivo(
+        "Identidad/embarque-oporto-pasaporte.txt",
+        "Copia sintética para el embarque, número X0000001.",
+    );
+    let mut brain = preparar(&p);
+    let embarque = id(brain.store(), &p, "Viajes/tarjeta-embarque-oporto.txt");
+    let hotel = id(brain.store(), &p, "Viajes/hotel.txt");
+    let lisboa = EntityId(
+        brain
+            .create_collection("Escapada a Lisboa", "user@ui")
+            .unwrap(),
+    );
+    brain
+        .add_to_collection(&lisboa, std::slice::from_ref(&hotel), "user@ui")
+        .unwrap();
+    drop(brain);
+
+    let ids = |r: &puerta::Localizado| -> Vec<String> {
+        r.resultados.iter().map(|u| u.id.clone()).collect()
+    };
+
+    // Por el nombre: «oporto» y «embarque» no están en el texto.
+    let r = por_la_puerta(&p, |s| {
+        puerta::localizar(
+            s,
+            None,
+            "¿Dónde está la tarjeta de embarque de Oporto?",
+            10,
+            ahora(),
+        )
+    })
+    .unwrap();
+    assert_eq!(
+        ids(&r),
+        std::slice::from_ref(&embarque.0),
+        "ni el protegido que se llama igual"
+    );
+    assert_eq!(r.resultados[0].ramas, [("nombre".to_string(), 1)]);
+    let json = serde_json::to_string(&r).unwrap();
+    assert!(
+        !json.contains("GV 2318") && !json.contains("X0000001"),
+        "{json}"
+    );
+
+    // Por la colección: «Lisboa» sólo está en su nombre.
+    let r = por_la_puerta(&p, |s| {
+        puerta::localizar(s, None, "colección Escapada a Lisboa", 10, ahora())
+    })
+    .unwrap();
+    assert_eq!(ids(&r), std::slice::from_ref(&hotel.0));
+    assert_eq!(r.resultados[0].colecciones, ["Escapada a Lisboa"]);
+
+    // Por la carpeta, y con plural: «viajes» casa la carpeta `Viajes`.
+    let r = por_la_puerta(&p, |s| puerta::localizar(s, None, "viajes", 10, ahora())).unwrap();
+    let mut todos = ids(&r);
+    todos.sort();
+    let mut esperados = vec![embarque.0.clone(), hotel.0.clone()];
+    esperados.sort();
+    assert_eq!(todos, esperados);
+
+    // Preguntar por el nombre de lo protegido sigue siendo lo mismo que nada.
+    let protegido = por_la_puerta(&p, |s| {
+        puerta::localizar(s, None, "pasaporte identidad", 10, ahora())
+    })
+    .unwrap();
+    let nada = por_la_puerta(&p, |s| puerta::localizar(s, None, "qwxzzyq", 10, ahora())).unwrap();
+    assert_eq!(protegido, nada);
+
+    // `leer` no cambia: sin la palabra en el texto, ningún pasaje.
+    let leido = por_la_puerta(&p, |s| puerta::leer(s, None, "Oporto", 10, ahora())).unwrap();
+    assert!(leido.pasajes.is_empty(), "{leido:?}");
+
+    // El límite corta la lista fundida.
+    let r = por_la_puerta(&p, |s| puerta::localizar(s, None, "viajes", 1, ahora())).unwrap();
+    assert_eq!(r.resultados.len(), 1);
+}
+
 #[test]
 fn preguntar_por_lo_protegido_responde_lo_mismo_que_por_nada() {
     let p = Prueba::nueva("nada");
