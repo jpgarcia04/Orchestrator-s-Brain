@@ -939,6 +939,36 @@ export interface InformeRestauracion {
 
 export const respaldoCrear = () => invoke<ResultadoCrearRespaldo | null>("respaldo_crear");
 
+/** Cuándo fue el último respaldo y si el automático está encendido (ADR-0046). */
+export interface EstadoRespaldo {
+  ultimo: { at: number; carpeta: string } | null;
+  /** Días enteros desde el último; `null` si nunca hubo uno. */
+  dias_desde: number | null;
+  /** El último intento falló después del último respaldo hecho. */
+  fallo: { at: number; motivo: string } | null;
+  automatico: { carpeta: string; cada_dias: number } | null;
+  /** Nunca, hace más de 30 días o el último intento falló. */
+  avisar: boolean;
+}
+
+export const respaldoEstado = () => read<EstadoRespaldo>("respaldo_estado");
+
+/**
+ * Enciende el respaldo automático cada `cadaDias` días (la carpeta se elige en
+ * el diálogo del sistema) o lo apaga con `null`. `false` si se canceló.
+ */
+export const respaldoProgramar = (cadaDias: number | null) =>
+  invoke<boolean>("respaldo_programar", { cadaDias });
+
+/** Avisa cuando el respaldo automático termina, bien o mal. */
+export async function alRespaldar(f: () => void): Promise<void> {
+  try {
+    await listen("respaldo", () => f());
+  } catch {
+    // sin eventos
+  }
+}
+
 export const respaldoSeleccionar = (clave?: string | null) =>
   invoke<RespaldoInfoResumen | null>("respaldo_seleccionar", { clave: clave ?? null });
 

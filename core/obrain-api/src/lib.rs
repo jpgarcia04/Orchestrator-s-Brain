@@ -36,6 +36,7 @@
 //!
 //! [ADR-0010]: ../../../docs/adr/0010-recorrido-lineal-frente-a-indice-ann.md
 
+pub mod agenda_respaldo;
 pub mod colecciones;
 pub mod dentro;
 pub mod desde_aetheris;

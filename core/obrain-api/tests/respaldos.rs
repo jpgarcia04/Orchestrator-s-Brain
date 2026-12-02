@@ -2551,3 +2551,53 @@ fn recibo_de_transicion_se_reescribe_sin_dejar_temporal() {
     assert!(!recibo_path.exists());
     assert!(!recibo_tmp.exists());
 }
+
+/// ADR-0046: el respaldo automático de punta a punta sobre una base cifrada
+/// de verdad. Toca porque nunca hubo uno, se hace en una subcarpeta nueva que
+/// verifica, se apunta, y deja de tocar hasta que pasan sus días. Con la
+/// carpeta desconectada, falla sin crearla y se apunta el fallo.
+#[test]
+fn el_respaldo_automatico_se_hace_se_apunta_y_espera_sus_dias() {
+    use obrain_api::agenda_respaldo as agenda;
+    const DIA: i64 = 86_400_000;
+    let raiz = CarpetaPrueba::nueva("automatico");
+    let db = raiz.path().join("brain.obrain");
+    construir_base_simple(&db, 3);
+    let usb = raiz.path().join("USB").join("Brain");
+    std::fs::create_dir_all(&usb).unwrap();
+
+    let ahora = 1_800_000_000_000;
+    let store = abrir_con(&db, K).unwrap();
+    agenda::programar(store.conn(), Some((&usb, 7))).unwrap();
+    let carpeta = agenda::toca(store.conn(), ahora)
+        .unwrap()
+        .expect("nunca hubo uno");
+    drop(store);
+
+    let hecho = agenda::crear_automatico(&db, &carpeta, ahora).unwrap();
+    assert_eq!(hecho, agenda::subcarpeta(&usb, ahora));
+    respaldo::verificar(&hecho).expect("el respaldo automático se verifica igual");
+
+    let store = abrir_con(&db, K).unwrap();
+    agenda::registrar_hecho(store.conn(), ahora, &hecho).unwrap();
+    let e = agenda::estado(store.conn(), ahora).unwrap();
+    assert!(!e.avisar);
+    assert_eq!(agenda::toca(store.conn(), ahora + 6 * DIA).unwrap(), None);
+    assert!(
+        agenda::toca(store.conn(), ahora + 7 * DIA)
+            .unwrap()
+            .is_some()
+    );
+    drop(store);
+
+    // El disco desconectado: nada se crea en su sitio y el fallo se apunta.
+    std::fs::remove_dir_all(raiz.path().join("USB")).unwrap();
+    let luego = ahora + 8 * DIA;
+    let err = agenda::crear_automatico(&db, &usb, luego).unwrap_err();
+    assert!(!raiz.path().join("USB").exists());
+    let store = abrir_con(&db, K).unwrap();
+    agenda::registrar_fallo(store.conn(), luego, &err.to_string()).unwrap();
+    let e = agenda::estado(store.conn(), luego).unwrap();
+    assert!(e.avisar && e.fallo.is_some());
+    assert_eq!(e.ultimo.unwrap().at, ahora);
+}

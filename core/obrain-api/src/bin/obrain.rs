@@ -231,6 +231,22 @@ fn main() -> ExitCode {
                         ""
                     }
                 );
+                // Para que la app sepa cuándo fue el último (ADR-0046). Si no
+                // se puede apuntar, el respaldo sigue hecho y verificado.
+                let carpeta = std::path::absolute(&destino).unwrap_or(destino.clone());
+                match seguridad::abrir(&db)
+                    .map_err(|e| e.to_string())
+                    .and_then(|s| {
+                        obrain_api::agenda_respaldo::registrar_hecho(
+                            s.conn(),
+                            obrain_scan::now_ms(),
+                            &carpeta,
+                        )
+                        .map_err(|e| e.to_string())
+                    }) {
+                    Ok(()) => {}
+                    Err(e) => eprintln!("  aviso: no se pudo apuntar la fecha del respaldo: {e}"),
+                }
                 ExitCode::SUCCESS
             }
             Err(e) => {

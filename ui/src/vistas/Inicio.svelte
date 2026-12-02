@@ -16,8 +16,8 @@
   import Search from "@lucide/svelte/icons/search";
   import Tipo from "../componentes/Tipo.svelte";
   import { app } from "../lib/app.svelte";
-  import { cielo, recientes, vencimientos } from "../lib/nucleo";
-  import type { Cielo, Fila, Vencimiento } from "../lib/nucleo";
+  import { cielo, recientes, respaldoEstado, vencimientos } from "../lib/nucleo";
+  import type { Cielo, EstadoRespaldo, Fila, Vencimiento } from "../lib/nucleo";
   import {
     carpetaDe,
     diasHasta,
@@ -34,12 +34,22 @@
   let mapa = $state<Cielo | null>(null);
   let caducan = $state<Vencimiento[]>([]);
   let todos = $state(false);
+  let respaldo = $state<EstadoRespaldo | null>(null);
 
   $effect(() => {
     void app.version;
     recientes(6).then((r) => (ultimos = r)).catch(() => (ultimos = []));
     cielo(30).then((c) => (mapa = c)).catch(() => (mapa = null));
     vencimientos().then((v) => (caducan = v)).catch(() => (caducan = []));
+    respaldoEstado().then((r) => (respaldo = r)).catch(() => (respaldo = null));
+  });
+
+  /** El aviso del respaldo (ADR-0046): sólo con algo en la bóveda que perder. */
+  const avisoRespaldo = $derived.by((): string | null => {
+    if (app.vacia || !respaldo?.avisar) return null;
+    if (respaldo.fallo) return `El último respaldo automático no salió: ${respaldo.fallo.motivo}`;
+    if (respaldo.dias_desde === null) return "Todavía no has hecho ningún respaldo de tu bóveda.";
+    return `Hace ${respaldo.dias_desde} días que no respaldas tu bóveda.`;
   });
 
   /** Filas que se ven sin desplegar. Más, y la tarjeta se come el inicio. */
@@ -96,6 +106,27 @@
         <button class="boton-sec hov" onclick={() => (app.panelSeguridad = true)}>
           Ver seguridad y respaldos
         </button>
+      </div>
+    </div>
+  {/if}
+
+  {#if avisoRespaldo}
+    <div class="banner-pausa">
+      <div class="banner-pausa-texto">
+        <strong>{avisoRespaldo}</strong>
+        <span>
+          Tus documentos no se pierden (Brain nunca los toca), pero sí tus marcas, colecciones y correcciones. Un
+          respaldo en otro disco lo evita, y puede hacerse solo.
+        </span>
+      </div>
+      <div class="banner-pausa-acciones">
+        <button
+          class="boton-sec hov"
+          onclick={() => {
+            app.panelEnRespaldos = true;
+            app.panelSeguridad = true;
+          }}>Ver respaldos</button
+        >
       </div>
     </div>
   {/if}

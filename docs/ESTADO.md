@@ -31,8 +31,10 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
   la nube, formato que no se lee) y qué hacer con él; `obrain sin-leer` en la terminal. Al hacerla
   salió que un documento que fallaba al leerse no aparecía en ninguna parte de la app. La segunda, **la
   CURP y la zona MRZ** de un pasaporte o tarjeta protegen un documento por su contenido
-  ([ADR-0045](adr/0045-curp-y-zona-mrz.md)), aunque su nombre y su carpeta no lo digan. Falta
-  recordar y automatizar el respaldo.
+  ([ADR-0045](adr/0045-curp-y-zona-mrz.md)), aunque su nombre y su carpeta no lo digan. La tercera,
+  **el respaldo se recuerda** ([ADR-0046](adr/0046-el-respaldo-se-recuerda-y-se-hace-solo.md)):
+  la app apunta cuándo fue el último, avisa en el Inicio si pasan más de 30 días o falló, y si lo
+  enciendes respalda sola al abrirse, cada 1, 7 o 30 días, en la carpeta que elijas.
 
 Lo de abajo conserva su fecha: es la historia de cada pieza, y donde dice «falta» puede que ya no
 falte. Lo que manda para el estado de hoy es esta sección.
