@@ -29,8 +29,10 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
   publican juntas. La primera, **«Sin leer»** ([ADR-0044](adr/0044-lo-que-no-pude-leer.md)): una
   vista con cada documento que no entró en la búsqueda (con contraseña, escaneo sin texto, sólo en
   la nube, formato que no se lee) y qué hacer con él; `obrain sin-leer` en la terminal. Al hacerla
-  salió que un documento que fallaba al leerse no aparecía en ninguna parte de la app. Siguen la
-  CURP y la zona MRZ como sensibles por su contenido, y recordar y automatizar el respaldo.
+  salió que un documento que fallaba al leerse no aparecía en ninguna parte de la app. La segunda, **la
+  CURP y la zona MRZ** de un pasaporte o tarjeta protegen un documento por su contenido
+  ([ADR-0045](adr/0045-curp-y-zona-mrz.md)), aunque su nombre y su carpeta no lo digan. Falta
+  recordar y automatizar el respaldo.
 
 Lo de abajo conserva su fecha: es la historia de cada pieza, y donde dice «falta» puede que ya no
 falte. Lo que manda para el estado de hoy es esta sección.
@@ -330,7 +332,7 @@ Y nombres que se lean solos, con la fecha delante:
 `2026-09-01 Póliza seguro médico (Salud Mediterránea).pdf`.
 
 Un contrato o una póliza no se protege sólo por llamarse así: si Brain lee su texto y no
-encuentra un DNI, un NIE, un IBAN ni una tarjeta, queda normal y Aetheris lo puede leer con su
+encuentra un DNI, un NIE, una CURP, una zona MRZ, un IBAN ni una tarjeta, queda normal y Aetheris lo puede leer con su
 modelo local ([ADR-0040](adr/0040-un-contrato-se-juzga-por-lo-que-trae.md)). Si quieres que todo
 lo de `02 Salud` quede protegido aunque no lleve esos datos, marca la carpeta con el escudo.
 

@@ -1473,6 +1473,7 @@ name = "obrain-guard"
 version = "0.0.6"
 dependencies = [
  "obrain-core",
+ "obrain-expiry",
  "obrain-extract",
 ]
 

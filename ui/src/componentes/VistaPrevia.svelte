@@ -408,6 +408,8 @@
   /** Lo que encontró cada regla de contenido de la puerta, dicho por una persona. */
   const HALLAZGOS: Record<string, string> = {
     "dni-o-nie": "un DNI o NIE, con su letra de control correcta",
+    curp: "una CURP, con su dígito verificador correcto",
+    "zona-mrz": "la zona de lectura mecánica (MRZ) de un pasaporte o una tarjeta de identidad, con sus dígitos de control correctos",
     iban: "un número de cuenta (IBAN) que cuadra con su dígito de control",
     "tarjeta-de-pago": "un número de tarjeta de pago válido",
     "clave-privada-pem": "una clave privada",

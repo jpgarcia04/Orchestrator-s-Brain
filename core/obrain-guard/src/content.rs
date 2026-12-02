@@ -112,6 +112,12 @@ fn sensitive_signal(text: &str) -> Option<(Signal, Range<usize>)> {
     if let Some(r) = find_dni(text) {
         return Some((sig("contenido:dni-o-nie", Sensitivity::Sensitive, 0.85), r));
     }
+    if let Some(r) = find_curp(text) {
+        return Some((sig("contenido:curp", Sensitivity::Sensitive, 0.85), r));
+    }
+    if let Some(r) = find_mrz(text) {
+        return Some((sig("contenido:zona-mrz", Sensitivity::Sensitive, 0.85), r));
+    }
     if let Some(r) = find_card(text) {
         return Some((
             sig("contenido:tarjeta-de-pago", Sensitivity::Sensitive, 0.80),
@@ -391,6 +397,90 @@ fn find_dni(text: &str) -> Option<Range<usize>> {
     None
 }
 
+/// Las claves de entidad federativa de la CURP, más `NE` (nacido en el
+/// extranjero).
+const CURP_ESTADOS: &[&[u8; 2]] = &[
+    b"AS", b"BC", b"BS", b"CC", b"CL", b"CM", b"CS", b"CH", b"DF", b"DG", b"GT", b"GR", b"HG",
+    b"JC", b"MC", b"MN", b"MS", b"NT", b"NL", b"OC", b"PL", b"QT", b"QR", b"SP", b"SL", b"SR",
+    b"TC", b"TS", b"TL", b"VZ", b"YN", b"ZS", b"NE",
+];
+
+/// El valor de un carácter de la CURP para su dígito verificador: `0`–`9`
+/// valen lo que dicen y las letras siguen desde 10 con la Ñ en su sitio (la
+/// Ñ nunca aparece: la CURP la escribe X, así que de la N en adelante se
+/// salta un valor).
+fn curp_valor(c: u8) -> Option<u32> {
+    match c {
+        b'0'..=b'9' => Some((c - b'0') as u32),
+        b'A'..=b'N' => Some((c - b'A') as u32 + 10),
+        b'O'..=b'Z' => Some((c - b'A') as u32 + 11),
+        _ => None,
+    }
+}
+
+fn es_consonante(c: u8) -> bool {
+    c.is_ascii_uppercase() && !matches!(c, b'A' | b'E' | b'I' | b'O' | b'U')
+}
+
+/// **CURP** (México): 18 caracteres con forma fija —cuatro letras del
+/// nombre, la fecha de nacimiento, el sexo, la entidad, tres consonantes— y
+/// **un dígito verificador**. Se exige todo: la fecha posible, una entidad
+/// que existe y el dígito, que una cadena de letras y cifras cualquiera
+/// acierta una vez de cada diez y, sumado a lo demás, casi nunca.
+fn find_curp(text: &str) -> Option<Range<usize>> {
+    let b = text.as_bytes();
+    if b.len() < 18 {
+        return None;
+    }
+    for i in 0..=b.len() - 18 {
+        if i > 0 && b[i - 1].is_ascii_alphanumeric() {
+            continue;
+        }
+        if b.get(i + 18).is_some_and(u8::is_ascii_alphanumeric) {
+            continue;
+        }
+        let c = &b[i..i + 18];
+        let forma = c[..4].iter().all(u8::is_ascii_uppercase)
+            && matches!(c[1], b'A' | b'E' | b'I' | b'O' | b'U' | b'X')
+            && c[4..10].iter().all(u8::is_ascii_digit)
+            && matches!(c[10], b'H' | b'M' | b'X')
+            && CURP_ESTADOS.iter().any(|e| e[..] == c[11..13])
+            && c[13..16].iter().all(|&x| es_consonante(x))
+            && c[16].is_ascii_alphanumeric()
+            && c[17].is_ascii_digit();
+        if !forma {
+            continue;
+        }
+        let num = |k: usize| ((c[k] - b'0') * 10 + (c[k + 1] - b'0')) as u32;
+        if !(1..=12).contains(&num(6)) || !(1..=31).contains(&num(8)) {
+            continue;
+        }
+        let Some(suma) = c[..17]
+            .iter()
+            .enumerate()
+            .map(|(k, &x)| curp_valor(x).map(|v| v * (18 - k as u32)))
+            .sum::<Option<u32>>()
+        else {
+            continue;
+        };
+        if (10 - suma % 10) % 10 == (c[17] - b'0') as u32 {
+            return Some(i..i + 18);
+        }
+    }
+    None
+}
+
+/// La **zona MRZ** de un pasaporte o de una tarjeta de identidad (la TIE, la
+/// INE, el DNI): la lee el detector de vencimientos, que sólo la da por buena
+/// si cuadran sus dos dígitos de control (nacimiento y caducidad, ICAO 9303).
+/// Si la hay, es un documento de identidad, se llame como se llame. El tramo
+/// es el del campo de la caducidad, lo mismo que marca el vencimiento.
+fn find_mrz(text: &str) -> Option<Range<usize>> {
+    obrain_expiry::mrz::scan(text)
+        .first()
+        .map(|c| c.inicio..c.fin)
+}
+
 /// Tarjeta de pago: Luhn **y** prefijo de emisor conocido.
 ///
 /// Luhn sola acierta por casualidad una vez de cada diez, que en un disco lleno
@@ -584,6 +674,47 @@ mod tests {
     fn una_cadena_con_forma_de_iban_pero_sin_checksum_no_dispara() {
         assert_eq!(nivel("ES9121000418450200051333"), None);
         assert_eq!(nivel("XX9121000418450200051332"), None, "pais inexistente");
+    }
+
+    /// Una CURP inventada (Ana Ruiz, 15/05/1990, Jalisco) con su dígito bien.
+    const CURP: &str = "RUAA900515MJCZNN01";
+
+    #[test]
+    fn una_curp_valida_es_sensible() {
+        assert_eq!(
+            nivel(&format!("Constancia de estudios. CURP: {CURP}.")),
+            Some(Sensitivity::Sensitive)
+        );
+        let (s, r) = locate(&format!("CURP {CURP}\n")).unwrap();
+        assert_eq!(s.rule, "contenido:curp");
+        assert_eq!(r, 5..23);
+    }
+
+    #[test]
+    fn una_cadena_con_forma_de_curp_pero_sin_su_digito_no_dispara() {
+        assert_eq!(nivel("RUAA900515MJCZNN02"), None, "dígito verificador");
+        assert_eq!(nivel("RUAA900515MXXZNN01"), None, "entidad que no existe");
+        assert_eq!(nivel("RUAA901315MJCZNN01"), None, "mes 13");
+        assert_eq!(nivel("XRUAA900515MJCZNN01"), None, "pegada a otra letra");
+        assert_eq!(
+            nivel("ruaa900515mjczzn01"),
+            None,
+            "en minúsculas no es una CURP"
+        );
+    }
+
+    #[test]
+    fn la_zona_mrz_de_un_pasaporte_es_sensible() {
+        // El espécimen de ICAO 9303, como lo deja el OCR al pie de la foto.
+        let t = "PASSPORT\nP<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F1204159ZE184226B<<<<<10\n";
+        let (s, r) = locate(t).unwrap();
+        assert_eq!(
+            (s.rule, s.level),
+            ("contenido:zona-mrz", Sensitivity::Sensitive)
+        );
+        assert_eq!(&t[r], "1204159");
+        // Con un dígito de control que no cuadra, no es una MRZ.
+        assert_eq!(nivel("L898902C36UTO7408122F1204158ZE184226B<<<<<10"), None);
     }
 
     #[test]
