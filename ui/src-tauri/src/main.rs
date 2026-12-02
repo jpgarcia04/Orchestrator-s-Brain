@@ -49,6 +49,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use obrain_api::agenda_respaldo;
 use obrain_api::desde_aetheris::{self, Accion};
 use obrain_api::puerta::Posicion;
 use obrain_api::puerta_mcp::base_de_la_puerta;
@@ -59,7 +60,8 @@ use obrain_api::seguridad::{self, Estado as EstadoSeguridad};
 use obrain_api::vigilar::{self, Vigia};
 use obrain_api::{
     Abierta, Brain, Coleccion, Embedder, EnPapelera, EntityView, Expiring, FolderMarked, Glance,
-    IndexReport, InformeRetiroBiblioteca, Lens, Listing, MarkedFolder, Preview, Row, Sky, default_db_path,
+    IndexReport, InformeRetiroBiblioteca, Lens, Listing, MarkedFolder, Preview, Row, SinLeer, Sky,
+    default_db_path,
 };
 use obrain_core::{EntityId, Sensitivity, Store};
 use std::path::PathBuf;
@@ -301,6 +303,13 @@ fn corregir_vencimiento(
 #[tauri::command]
 fn papelera(cerebro: State<'_, Cerebro>) -> Result<Vec<EnPapelera>, String> {
     con(&cerebro, |b| b.trash())
+}
+
+/// Lo que no entró en la búsqueda, y por qué: la vista «Sin leer»
+/// (ADR-0044). Sólo lee el log; no abre ningún archivo.
+#[tauri::command]
+fn sin_leer(cerebro: State<'_, Cerebro>) -> Result<Vec<SinLeer>, String> {
+    con(&cerebro, |b| b.unread())
 }
 
 /// «Olvidar ya» (con `id`) o «Vaciar papelera» (sin él): borra el texto y los
@@ -726,6 +735,17 @@ async fn respaldo_crear(
     .map_err(texto)?
     .map_err(texto)?;
 
+    // Para avisar cuando pase mucho sin respaldar (ADR-0046). Si no se puede
+    // apuntar, el respaldo sigue hecho y verificado.
+    if let Ok(g) = cerebro.0.lock() {
+        if let Some(b) = g.as_ref() {
+            let ahora = ahora_ms();
+            if let Err(e) = agenda_respaldo::registrar_hecho(b.store().conn(), ahora, &destino) {
+                eprintln!("no se pudo apuntar la fecha del respaldo: {e}");
+            }
+        }
+    }
+
     let nombre = destino
         .file_name()
         .map(|s| s.to_string_lossy().to_string())
@@ -741,6 +761,107 @@ async fn respaldo_crear(
         nombre_carpeta: nombre,
         manifiesto,
     }))
+}
+
+/// Ahora, en epoch ms: la hora de la agenda de respaldos.
+fn ahora_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or_default()
+}
+
+/// Cuándo fue el último respaldo, si el último intento falló y si el
+/// automático está encendido (ADR-0046).
+#[tauri::command]
+fn respaldo_estado(cerebro: State<'_, Cerebro>) -> Result<agenda_respaldo::Estado, String> {
+    let guarda = cerebro.0.lock().map_err(texto)?;
+    let b = guarda.as_ref().ok_or_else(|| CERRADA.to_string())?;
+    agenda_respaldo::estado(b.store().conn(), ahora_ms()).map_err(texto)
+}
+
+/// Enciende el respaldo automático cada `cada_dias` días en una carpeta que
+/// se elige con el diálogo del sistema (el webview no manda rutas), o lo
+/// apaga con `None`. Devuelve `false` si se canceló el diálogo.
+#[tauri::command]
+async fn respaldo_programar(
+    cada_dias: Option<u32>,
+    app: AppHandle,
+    cerebro: State<'_, Cerebro>,
+) -> Result<bool, String> {
+    let carpeta = match cada_dias {
+        None => None,
+        Some(dias) => {
+            let a = app.clone();
+            let elegida = tauri::async_runtime::spawn_blocking(move || {
+                a.dialog()
+                    .file()
+                    .set_title("Elige dónde guardar los respaldos automáticos")
+                    .blocking_pick_folder()
+            })
+            .await
+            .map_err(texto)?;
+            let Some(c) = elegida else {
+                return Ok(false);
+            };
+            Some((c.into_path().map_err(texto)?, dias))
+        }
+    };
+    let guarda = cerebro.0.lock().map_err(texto)?;
+    let b = guarda.as_ref().ok_or_else(|| CERRADA.to_string())?;
+    agenda_respaldo::programar(
+        b.store().conn(),
+        carpeta.as_ref().map(|(c, d)| (c.as_path(), *d)),
+    )
+    .map_err(texto)?;
+    drop(guarda);
+    // Si toca ya (nunca hubo uno, o hace más de sus días), se hace ahora.
+    if carpeta.is_some() {
+        let handle = app.clone();
+        std::thread::spawn(move || respaldo_automatico_si_toca(&handle));
+    }
+    Ok(true)
+}
+
+/// El respaldo automático (ADR-0046), si está encendido y toca: después de
+/// la primera actualización al abrir la app, o al encenderlo. Nunca a la vez
+/// que una restauración o un respaldo a mano: comparte su candado. Avisa a la
+/// ventana con `respaldo` para que refresque lo que enseña.
+fn respaldo_automatico_si_toca(app: &AppHandle) {
+    let estado = app.state::<EstadoRespaldo>();
+    let cerebro = app.state::<Cerebro>();
+    let carpeta = {
+        let Ok(g) = cerebro.0.lock() else {
+            return;
+        };
+        let Some(b) = g.as_ref() else { return };
+        match agenda_respaldo::toca(b.store().conn(), ahora_ms()) {
+            Ok(Some(c)) => c,
+            Ok(None) => return,
+            Err(e) => {
+                eprintln!("no se pudo leer la agenda de respaldos: {e}");
+                return;
+            }
+        }
+    };
+    if estado.restaurando.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let ahora = ahora_ms();
+    let hecho = agenda_respaldo::crear_automatico(&default_db_path(), &carpeta, ahora);
+    estado.restaurando.store(false, Ordering::SeqCst);
+    if let Ok(g) = cerebro.0.lock() {
+        if let Some(b) = g.as_ref() {
+            let apuntado = match &hecho {
+                Ok(destino) => agenda_respaldo::registrar_hecho(b.store().conn(), ahora, destino),
+                Err(e) => agenda_respaldo::registrar_fallo(b.store().conn(), ahora, &e.to_string()),
+            };
+            if let Err(e) = apuntado {
+                eprintln!("no se pudo apuntar el respaldo automático: {e}");
+            }
+        }
+    }
+    let _ = app.emit("respaldo", ());
 }
 
 /// Selecciona una carpeta de respaldo existente mediante el diálogo nativo de Windows.
@@ -1362,6 +1483,8 @@ fn arrancar_en_fondo(handle: AppHandle) {
             }
         };
         indexar_en_fondo(&handle, None, modelo, false);
+        // Con la bóveda ya al día, el respaldo automático si toca (ADR-0046).
+        respaldo_automatico_si_toca(&handle);
     });
 }
 
@@ -1625,6 +1748,9 @@ fn main() {
             corregir_vencimiento,
             papelera,
             olvidar,
+            sin_leer,
+            respaldo_estado,
+            respaldo_programar,
             carpetas_marcadas,
             marcar_carpeta,
             entidad,

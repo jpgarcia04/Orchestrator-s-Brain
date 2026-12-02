@@ -20,18 +20,21 @@
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { app } from "../lib/app.svelte";
-  import { frase } from "../lib/nombres";
+  import { fecha, frase, haceCuanto } from "../lib/nombres";
   import {
     abrirCarpetaSalvaguarda,
     motivoReindexadoPausado,
     respaldoComprobar,
     respaldoCrear,
     respaldoEnsayar,
+    respaldoEstado,
+    respaldoProgramar,
     respaldoSeleccionar,
     restauracionEjecutar,
     restauracionPlanificar,
   } from "../lib/nucleo";
   import type {
+    EstadoRespaldo,
     InformeEnsayo,
     InformeRestauracion,
     Manifiesto,
@@ -46,6 +49,41 @@
 
   // Estado de creación
   let creado = $state<ResultadoCrearRespaldo | null>(null);
+
+  // El último respaldo y el automático (ADR-0046).
+  let agenda = $state<EstadoRespaldo | null>(null);
+  let cadaDias = $state(7);
+
+  $effect(() => {
+    void app.version;
+    void creado;
+    respaldoEstado()
+      .then((e) => {
+        agenda = e;
+        if (e.automatico) cadaDias = e.automatico.cada_dias;
+      })
+      .catch(() => (agenda = null));
+  });
+
+  function cuandoFue(dias: number | null): string {
+    if (dias === null) return "";
+    if (dias === 0) return " (hoy)";
+    return dias === 1 ? " (hace 1 día)" : ` (hace ${dias} días)`;
+  }
+
+  async function programar(dias: number | null): Promise<void> {
+    if (ocupado) return;
+    error = "";
+    try {
+      const hecho = await respaldoProgramar(dias);
+      if (hecho) {
+        app.avisar(dias === null ? "Respaldo automático apagado." : `Respaldo automático cada ${dias === 1 ? "día" : `${dias} días`}.`);
+        app.version++;
+      }
+    } catch (e) {
+      error = frase(e);
+    }
+  }
 
   // Estado de respaldo seleccionado
   let seleccionado = $state<RespaldoInfoResumen | null>(null);
@@ -273,6 +311,54 @@
         </p>
       </div>
     </div>
+
+    {#if agenda}
+      <div class="agenda" class:avisa={agenda.avisar}>
+        {#if agenda.ultimo}
+          <p>
+            <strong>Último respaldo: {fecha(agenda.ultimo.at)}{cuandoFue(agenda.dias_desde)}</strong>, en
+            <code>{agenda.ultimo.carpeta}</code>
+          </p>
+        {:else}
+          <p><strong>Todavía no has hecho ningún respaldo.</strong></p>
+        {/if}
+        {#if agenda.fallo}
+          <p class="fallo">
+            El último intento, {haceCuanto(agenda.fallo.at)}, no salió: {agenda.fallo.motivo}
+          </p>
+        {/if}
+        {#if agenda.automatico}
+          <p>
+            Se respalda solo cada {agenda.automatico.cada_dias === 1 ? "día" : `${agenda.automatico.cada_dias} días`}, al
+            abrir la app, en <code>{agenda.automatico.carpeta}</code>.
+          </p>
+          <div class="acciones-linea">
+            <button class="boton-sec hov" onclick={() => programar(cadaDias)} disabled={ocupado}>
+              Cambiar carpeta...
+            </button>
+            <button class="boton-sec hov" onclick={() => programar(null)} disabled={ocupado}>Apagar</button>
+          </div>
+        {:else}
+          <p>
+            Puede respaldarse solo al abrir la app. Mejor en otro disco (un USB o un disco externo): si el de tu laptop
+            falla, el respaldo sigue ahí. Ningún respaldo viejo se borra.
+          </p>
+          <div class="acciones-linea">
+            <label class="cada">
+              Cada
+              <select bind:value={cadaDias} disabled={ocupado}>
+                <option value={1}>día</option>
+                <option value={7}>7 días</option>
+                <option value={30}>30 días</option>
+              </select>
+            </label>
+            <button class="boton-sec hov" onclick={() => programar(cadaDias)} disabled={ocupado}>
+              Respaldar solo en...
+            </button>
+          </div>
+        {/if}
+      </div>
+    {/if}
 
     <div class="acciones-linea">
       <button class="boton-prim hov" onclick={crear} disabled={ocupado}>
@@ -570,6 +656,40 @@
   .linea p {
     font-size: 13.5px;
     line-height: 1.55;
+  }
+  .agenda {
+    margin-left: 34px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--linea);
+    border-radius: 10px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--tenue);
+  }
+  .agenda strong {
+    color: var(--tinta);
+  }
+  .agenda.avisa {
+    border-color: var(--calido);
+  }
+  .agenda .acciones-linea {
+    margin-left: 0;
+  }
+  .agenda code {
+    font-family: var(--mono);
+    font-size: 12px;
+    word-break: break-all;
+  }
+  .agenda .fallo {
+    color: var(--peligro);
+  }
+  .cada {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .acciones-linea {
     display: flex;

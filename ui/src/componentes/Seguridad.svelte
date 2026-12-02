@@ -30,7 +30,8 @@
   let clave = $state<string | null>(null);
   let copiada = $state(false);
   onMount(() => {
-    if (app.seguridad?.reindexado_pausado) pestana = "respaldos";
+    if (app.seguridad?.reindexado_pausado || app.panelEnRespaldos) pestana = "respaldos";
+    app.panelEnRespaldos = false;
     return pinSession.subscribe(() => { clave = null; copiada = false; });
   });
 

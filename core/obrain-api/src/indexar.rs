@@ -86,6 +86,10 @@ pub struct IndexReport {
     pub inside: usize,
     /// Documentos con fecha de caducidad leída de su texto (ADR-0023).
     pub expiring: usize,
+    /// Documentos de tu bóveda que no entraron en la búsqueda, por el motivo
+    /// que sea: la vista «Sin leer» (ADR-0044). Es el total, no los de esta
+    /// pasada: lo que importa es cuántos quedan.
+    pub unread: usize,
     /// Vectores nuevos. `0` con `semantic = false` si no había modelo.
     pub vectors_new: usize,
     /// ¿Se pasó por la etapa de significado?
@@ -310,6 +314,9 @@ pub fn index_with(
     // ── la papelera · olvidar lo que lleva ahí 30 días ──
     let at = obrain_scan::now_ms();
     r.forgotten = store.transaction(|s| crate::papelera::expire(s, at))?;
+
+    // ── lo que no pude leer, cuando ya se publicó y se olvidó lo que tocaba ──
+    r.unread = crate::sin_leer::count(store, TimePoint::at(obrain_scan::now_ms()))?;
 
     r.elapsed_ms = started.elapsed().as_millis() as u64;
     Ok(r)

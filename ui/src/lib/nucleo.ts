@@ -507,6 +507,8 @@ export interface Informe {
   inherited: number;
   /** Documentos con fecha de caducidad leída de su texto. */
   expiring: number;
+  /** Los que no entraron en la búsqueda, en total (ADR-0044). */
+  unread: number;
   /** Pasaron a la papelera, volvieron de ella y se olvidaron (ADR-0025). */
   trashed: number;
   returned: number;
@@ -610,6 +612,36 @@ export const corregirVencimiento = (id: string, fecha: string | null) =>
 
 /** Lo que ya no está en tu bóveda y aún no se ha olvidado (ADR-0025). */
 export const papelera = () => read<EnPapelera[]>("papelera");
+
+/** Por qué un documento no entró en la búsqueda (ADR-0044). */
+export type Motivo =
+  | "fallo"
+  | "escaneo_sin_texto"
+  | "en_la_nube"
+  | "estado_desconocido"
+  | "demasiado_grande"
+  | "no_es_texto"
+  | "pendiente"
+  | "foto_sin_texto"
+  | "formato";
+
+/** Un documento de tu bóveda que no entró en la búsqueda, y por qué. */
+export interface SinLeer {
+  id: string;
+  label: string;
+  path: string;
+  /** La carpeta donde está. */
+  folder: string | null;
+  sensitivity: Sensibilidad;
+  motivo: Motivo;
+  /** Qué pasó y qué puedes hacer, dicho por el núcleo. */
+  explicacion: string;
+  /** `false` si falló al leerse: no se publica y su ficha sigue cerrada. */
+  previewable: boolean;
+}
+
+/** Lo que no entró en la búsqueda, agrupado por motivo (ADR-0044). */
+export const sinLeer = () => read<SinLeer[]>("sin_leer");
 
 /**
  * «Olvidar ya» (con `id`) o «Vaciar papelera» (con `null`): borra el texto y
@@ -906,6 +938,36 @@ export interface InformeRestauracion {
 }
 
 export const respaldoCrear = () => invoke<ResultadoCrearRespaldo | null>("respaldo_crear");
+
+/** Cuándo fue el último respaldo y si el automático está encendido (ADR-0046). */
+export interface EstadoRespaldo {
+  ultimo: { at: number; carpeta: string } | null;
+  /** Días enteros desde el último; `null` si nunca hubo uno. */
+  dias_desde: number | null;
+  /** El último intento falló después del último respaldo hecho. */
+  fallo: { at: number; motivo: string } | null;
+  automatico: { carpeta: string; cada_dias: number } | null;
+  /** Nunca, hace más de 30 días o el último intento falló. */
+  avisar: boolean;
+}
+
+export const respaldoEstado = () => read<EstadoRespaldo>("respaldo_estado");
+
+/**
+ * Enciende el respaldo automático cada `cadaDias` días (la carpeta se elige en
+ * el diálogo del sistema) o lo apaga con `null`. `false` si se canceló.
+ */
+export const respaldoProgramar = (cadaDias: number | null) =>
+  invoke<boolean>("respaldo_programar", { cadaDias });
+
+/** Avisa cuando el respaldo automático termina, bien o mal. */
+export async function alRespaldar(f: () => void): Promise<void> {
+  try {
+    await listen("respaldo", () => f());
+  } catch {
+    // sin eventos
+  }
+}
 
 export const respaldoSeleccionar = (clave?: string | null) =>
   invoke<RespaldoInfoResumen | null>("respaldo_seleccionar", { clave: clave ?? null });
