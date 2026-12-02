@@ -2393,7 +2393,8 @@ fn restauracion_cancelada_por_base_en_uso_no_revierte_trabajo_posterior() {
     let mut otra_instancia: Option<Brain> = None;
     let err = restaurar_con_etapa(&respaldo_dir, &db_activa, opciones, |etapa| {
         if matches!(etapa, EtapaRestauracion::TrasPrepararStaging) {
-            otra_instancia = Some(Brain::try_from_store(abrir_con(&db_activa, K).unwrap()).unwrap());
+            otra_instancia =
+                Some(Brain::try_from_store(abrir_con(&db_activa, K).unwrap()).unwrap());
         }
         Ok(())
     })
@@ -2401,7 +2402,8 @@ fn restauracion_cancelada_por_base_en_uso_no_revierte_trabajo_posterior() {
     assert!(
         !matches!(
             err,
-            RespaldoError::RestauracionCritica(..) | RespaldoError::RestauracionFallidaYRecuperada(_)
+            RespaldoError::RestauracionCritica(..)
+                | RespaldoError::RestauracionFallidaYRecuperada(_)
         ),
         "no debió llegar a sustituir nada: {err:?}"
     );
@@ -2437,7 +2439,11 @@ fn recibo_huerfano_no_pisa_base_viva_con_la_salvaguarda() {
     construir_base_simple(&db_activa, 4);
     let parent = db_activa.parent().unwrap();
     let llave_activa = obrain_keys::key_path(&db_activa);
-    let hash = |p: &Path| blake3::hash(&std::fs::read(p).unwrap()).to_hex().to_string();
+    let hash = |p: &Path| {
+        blake3::hash(&std::fs::read(p).unwrap())
+            .to_hex()
+            .to_string()
+    };
 
     // Salvaguarda tomada del estado original.
     let salv_dir = dir.path().join("salvaguarda");
@@ -2506,7 +2512,9 @@ fn restauracion_sobre_base_activa_danada() {
     let informe = restaurar(&respaldo_dir, &db_activa, opciones).unwrap();
 
     // La base dañada se conserva tal cual en la salvaguarda.
-    let salv = informe.salvaguarda_creada.expect("salvaguarda del perfil dañado");
+    let salv = informe
+        .salvaguarda_creada
+        .expect("salvaguarda del perfil dañado");
     assert_eq!(std::fs::read(salv.join(BASE_ARCHIVO)).unwrap(), bytes);
     // Y el perfil activo es el del respaldo.
     assert_eq!(informe.manifiesto, manifiesto);
