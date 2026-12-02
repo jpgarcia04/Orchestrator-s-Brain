@@ -43,6 +43,9 @@ USO:
   obrain papelera                            lo que ya no está en tus carpetas (30 días)
   obrain papelera --vaciar                   olvida ya lo que obrain leyó de ello (tus
                                              archivos no se tocan)
+  obrain sin-leer                            los documentos que no entraron en la búsqueda,
+                                             y por qué (con contraseña, escaneo sin texto,
+                                             sólo en la nube…)
   obrain clave                               enseña la clave de recuperación de la base
   obrain clave --guardada                    dice que ya la guardaste (la app deja de pedirlo)
   obrain recuperar [<clave> | -]             abre la base en un equipo que no tiene su llave
@@ -909,6 +912,36 @@ fn main() -> ExitCode {
             };
             una_coleccion(b, nombre, archivos, coleccion)
         }
+        "sin-leer" => {
+            let Some(b) = try_brain(store) else {
+                return ExitCode::FAILURE;
+            };
+            match b.unread() {
+                Ok(v) if v.is_empty() => {
+                    println!("todo lo de tu bóveda está leído.");
+                    ExitCode::SUCCESS
+                }
+                Ok(v) => {
+                    let mut grupo = None;
+                    for d in &v {
+                        if grupo != Some(d.motivo) {
+                            let n = v.iter().filter(|o| o.motivo == d.motivo).count();
+                            if grupo.is_some() {
+                                println!();
+                            }
+                            println!("{} ({n})", d.explicacion);
+                            grupo = Some(d.motivo);
+                        }
+                        println!("  {}", d.path);
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         "papelera" => {
             let Some(mut b) = try_brain(store) else {
                 return ExitCode::FAILURE;
@@ -1280,6 +1313,9 @@ fn informe(r: &IndexReport, db: &std::path::Path) {
     }
     if r.expiring > 0 {
         println!("  con fecha de caducidad {}", r.expiring);
+    }
+    if r.unread > 0 {
+        println!("  sin leer               {}  (obrain sin-leer)", r.unread);
     }
     if r.trashed > 0 {
         println!("  a la papelera          {}", r.trashed);

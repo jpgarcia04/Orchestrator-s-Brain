@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
   import Download from "@lucide/svelte/icons/download";
+  import FileQuestion from "@lucide/svelte/icons/file-question";
   import Folder from "@lucide/svelte/icons/folder";
   import FolderPlus from "@lucide/svelte/icons/folder-plus";
   import House from "@lucide/svelte/icons/house";
@@ -26,10 +27,11 @@
   import X from "@lucide/svelte/icons/x";
   import { app } from "../lib/app.svelte";
   import { nombreBonito } from "../lib/nombres";
-  import { papelera, sensibles } from "../lib/nucleo";
+  import { papelera, sensibles, sinLeer } from "../lib/nucleo";
 
   let cuantosSensibles = $state(0);
   let enPapelera = $state(0);
+  let sinLeerN = $state(0);
 
   $effect(() => {
     void app.version;
@@ -39,6 +41,9 @@
     papelera()
       .then((p) => (enPapelera = p.length))
       .catch(() => (enPapelera = 0));
+    sinLeer()
+      .then((s) => (sinLeerN = s.length))
+      .catch(() => (sinLeerN = 0));
   });
 
   const carpetas = $derived((app.raiz?.rows ?? []).filter((r) => r.kind === "folder"));
@@ -133,6 +138,13 @@
       <span>Papelera</span>
       {#if enPapelera > 0}<span class="cuenta">{enPapelera}</span>{/if}
     </button>
+    {#if sinLeerN > 0 || app.vista === "sin-leer"}
+      <button class="item hov-fondo" class:activo={app.vista === "sin-leer"} onclick={() => app.irVista("sin-leer")}>
+        <FileQuestion size={17} />
+        <span>Sin leer</span>
+        {#if sinLeerN > 0}<span class="cuenta">{sinLeerN}</span>{/if}
+      </button>
+    {/if}
   </div>
 
   {#if carpetas.length > 0}

@@ -35,6 +35,7 @@
   import Mapa from "./vistas/Mapa.svelte";
   import Papelera from "./vistas/Papelera.svelte";
   import Sensibles from "./vistas/Sensibles.svelte";
+  import SinLeer from "./vistas/SinLeer.svelte";
 
   $effect(() => {
     document.documentElement.dataset["tema"] = app.tema;
@@ -115,6 +116,8 @@
             <Mapa />
           {:else if app.vista === "papelera"}
             <Papelera />
+          {:else if app.vista === "sin-leer"}
+            <SinLeer />
           {:else if app.vista === "colecciones"}
             <Colecciones />
           {:else if app.vista === "coleccion"}

@@ -38,7 +38,15 @@ import type { Abierta, AvisoActualizacion, Coleccion, Estado, Indexado, InformeR
 import { tituloDe } from "./nombres";
 import { pinSession } from "./pin-session";
 
-export type Vista = "inicio" | "carpeta" | "mapa" | "sensibles" | "papelera" | "colecciones" | "coleccion";
+export type Vista =
+  | "inicio"
+  | "carpeta"
+  | "mapa"
+  | "sensibles"
+  | "papelera"
+  | "sin-leer"
+  | "colecciones"
+  | "coleccion";
 export type Tema = "noche" | "dia";
 export type Modo = "cuadricula" | "lista";
 

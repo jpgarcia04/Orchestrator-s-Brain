@@ -56,6 +56,7 @@
     mapa: "Mapa",
     sensibles: "Sensibles",
     papelera: "Papelera",
+    "sin-leer": "Sin leer",
     colecciones: "Colecciones",
   } as const;
 

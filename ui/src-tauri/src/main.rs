@@ -59,7 +59,8 @@ use obrain_api::seguridad::{self, Estado as EstadoSeguridad};
 use obrain_api::vigilar::{self, Vigia};
 use obrain_api::{
     Abierta, Brain, Coleccion, Embedder, EnPapelera, EntityView, Expiring, FolderMarked, Glance,
-    IndexReport, InformeRetiroBiblioteca, Lens, Listing, MarkedFolder, Preview, Row, Sky, default_db_path,
+    IndexReport, InformeRetiroBiblioteca, Lens, Listing, MarkedFolder, Preview, Row, SinLeer, Sky,
+    default_db_path,
 };
 use obrain_core::{EntityId, Sensitivity, Store};
 use std::path::PathBuf;
@@ -301,6 +302,13 @@ fn corregir_vencimiento(
 #[tauri::command]
 fn papelera(cerebro: State<'_, Cerebro>) -> Result<Vec<EnPapelera>, String> {
     con(&cerebro, |b| b.trash())
+}
+
+/// Lo que no entró en la búsqueda, y por qué: la vista «Sin leer»
+/// (ADR-0044). Sólo lee el log; no abre ningún archivo.
+#[tauri::command]
+fn sin_leer(cerebro: State<'_, Cerebro>) -> Result<Vec<SinLeer>, String> {
+    con(&cerebro, |b| b.unread())
 }
 
 /// «Olvidar ya» (con `id`) o «Vaciar papelera» (sin él): borra el texto y los
@@ -1625,6 +1633,7 @@ fn main() {
             corregir_vencimiento,
             papelera,
             olvidar,
+            sin_leer,
             carpetas_marcadas,
             marcar_carpeta,
             entidad,

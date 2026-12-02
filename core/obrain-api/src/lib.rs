@@ -52,6 +52,7 @@ pub mod puerta;
 pub mod puerta_mcp;
 pub mod respaldo;
 pub mod seguridad;
+pub mod sin_leer;
 pub mod sky;
 pub mod vigilar;
 
@@ -74,6 +75,7 @@ pub use respaldo::{
     BibliotecaInfo, EtapaRestauracion, InformeEnsayo, InformeRestauracion, Manifiesto,
     OpcionesRestauracion, PlanRestauracion, ResumenInstantanea, ResumenPerfil,
 };
+pub use sin_leer::{Motivo, SinLeer};
 pub use sky::{Bridge, Cluster, Crumb, Expiring, Listing, Region, Row, Sky};
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -654,6 +656,15 @@ impl Brain {
     pub fn trash(&self) -> Result<Vec<EnPapelera>> {
         let (_, at) = Self::now();
         self.store.read_snapshot(|s| Ok(papelera::list(s, at)?))
+    }
+
+    /// Lo que no entró en la búsqueda, y por qué: la vista «Sin leer»
+    /// ([ADR-0044]). Sólo lee el log; no abre ningún archivo.
+    ///
+    /// [ADR-0044]: ../../../docs/adr/0044-lo-que-no-pude-leer.md
+    pub fn unread(&self) -> Result<Vec<SinLeer>> {
+        let (_, at) = Self::now();
+        self.store.read_snapshot(|s| Ok(sin_leer::list(s, at)?))
     }
 
     /// **Olvida** lo que se leyó de un documento de la papelera, o de todos
