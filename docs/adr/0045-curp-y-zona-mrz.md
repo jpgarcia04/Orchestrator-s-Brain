@@ -45,3 +45,4 @@ cuadra su suma de verificación, y la señal no guarda el texto que la disparó.
   2026-12-02), así que la puerta les responde igual.
 - No cubre el RFC (sin dígito fiable en el texto suelto, y «RFC» choca con los estándares de internet) ni
   el NSS español. Si hacen falta, se añaden con su propia verificación.
+  *2026-12-08:* añadidos, con la CLABE, en la [ADR-0047](0047-rfc-clabe-y-seguridad-social.md).

@@ -118,6 +118,18 @@ fn sensitive_signal(text: &str) -> Option<(Signal, Range<usize>)> {
     if let Some(r) = find_mrz(text) {
         return Some((sig("contenido:zona-mrz", Sensitivity::Sensitive, 0.85), r));
     }
+    if let Some(r) = find_rfc(text) {
+        return Some((sig("contenido:rfc", Sensitivity::Sensitive, 0.80), r));
+    }
+    if let Some(r) = find_clabe(text) {
+        return Some((sig("contenido:clabe", Sensitivity::Sensitive, 0.85), r));
+    }
+    if let Some(r) = find_nss(text) {
+        return Some((
+            sig("contenido:seguridad-social", Sensitivity::Sensitive, 0.80),
+            r,
+        ));
+    }
     if let Some(r) = find_card(text) {
         return Some((
             sig("contenido:tarjeta-de-pago", Sensitivity::Sensitive, 0.80),
@@ -481,6 +493,202 @@ fn find_mrz(text: &str) -> Option<Range<usize>> {
         .map(|c| c.inicio..c.fin)
 }
 
+/// El valor de un carácter del RFC para su dígito verificador, en el orden
+/// del SAT: cifras, `A`–`N`, `&`, `O`–`Z`. La `Ñ` y el espacio (que sólo
+/// rellena el RFC de 12 de una empresa) no hacen falta: aquí sólo se lee el de
+/// una persona.
+fn rfc_valor(c: u8) -> Option<u32> {
+    match c {
+        b'0'..=b'9' => Some((c - b'0') as u32),
+        b'A'..=b'N' => Some((c - b'A') as u32 + 10),
+        b'&' => Some(24),
+        b'O'..=b'Z' => Some((c - b'O') as u32 + 25),
+        _ => None,
+    }
+}
+
+/// **RFC de una persona física** (México): 13 caracteres —cuatro letras del
+/// nombre, la fecha de nacimiento, dos de homoclave— y **un dígito
+/// verificador** (pesos 13 a 2, módulo 11; 10 se escribe `A`).
+///
+/// Sólo el de 13: el de 12 es el de una empresa, que va impreso en cualquier
+/// factura y no dice nada de nadie. «RFC» como palabra sigue sin contar (los
+/// Request For Comments, `rules.rs`); aquí cuenta el número con su dígito.
+/// Una CURP empieza igual, pero sigue con letras: la frontera la descarta.
+fn find_rfc(text: &str) -> Option<Range<usize>> {
+    let b = text.as_bytes();
+    if b.len() < 13 {
+        return None;
+    }
+    for i in 0..=b.len() - 13 {
+        if i > 0 && b[i - 1].is_ascii_alphanumeric() {
+            continue;
+        }
+        if b.get(i + 13).is_some_and(u8::is_ascii_alphanumeric) {
+            continue;
+        }
+        let c = &b[i..i + 13];
+        let forma = c[..4].iter().all(|&x| x.is_ascii_uppercase() || x == b'&')
+            && c[4..10].iter().all(u8::is_ascii_digit)
+            && c[10..12].iter().all(|&x| is_upper_alnum(x))
+            && (c[12].is_ascii_digit() || c[12] == b'A');
+        if !forma {
+            continue;
+        }
+        let num = |k: usize| ((c[k] - b'0') * 10 + (c[k + 1] - b'0')) as u32;
+        if !(1..=12).contains(&num(6)) || !(1..=31).contains(&num(8)) {
+            continue;
+        }
+        let Some(suma) = c[..12]
+            .iter()
+            .enumerate()
+            .map(|(k, &x)| rfc_valor(x).map(|v| v * (13 - k as u32)))
+            .sum::<Option<u32>>()
+        else {
+            continue;
+        };
+        let esperado = match 11 - suma % 11 {
+            11 => b'0',
+            10 => b'A',
+            d => b'0' + d as u8,
+        };
+        if c[12] == esperado {
+            return Some(i..i + 13);
+        }
+    }
+    None
+}
+
+/// Cifras seguidas desde `i`, admitiendo un separador suelto entre grupos
+/// (`' '`, `'-'` y, si se pide, `'/'`) como se escriben a mano. Devuelve las
+/// cifras y dónde acaba el número, o `None` si algo alfanumérico va pegado
+/// detrás.
+fn cifras_desde(b: &[u8], i: usize, max: usize, barra: bool) -> Option<(String, usize)> {
+    let mut cifras = String::with_capacity(max);
+    let mut j = i;
+    while j < b.len() && cifras.len() <= max {
+        let sep = b[j] == b' ' || b[j] == b'-' || (barra && b[j] == b'/');
+        if b[j].is_ascii_digit() {
+            cifras.push(b[j] as char);
+            j += 1;
+        } else if sep && b.get(j + 1).is_some_and(u8::is_ascii_digit) {
+            j += 1;
+        } else {
+            break;
+        }
+    }
+    if b.get(j).is_some_and(u8::is_ascii_alphanumeric) {
+        return None;
+    }
+    Some((cifras, j))
+}
+
+/// Si alguno de `rotulos` aparece, sin distinguir mayúsculas, en los 60
+/// bytes antes de `inicio`.
+///
+/// Para los números que sólo traen un dígito de control (una cifra de
+/// cada diez lo acierta, o una de cada 97) y ningún prefijo que los delate:
+/// en un disco lleno de referencias numéricas, el rótulo que los imprime al
+/// lado es lo que los separa de un pedido o un expediente. Un número sin
+/// rótulo no cuenta, y eso es deliberado: avisar de menos aquí sólo deja el
+/// documento como estaba, y avisar de más taparía medio disco.
+fn rotulo_antes(b: &[u8], inicio: usize, rotulos: &[&[u8]]) -> bool {
+    let ventana: Vec<u8> = b[inicio.saturating_sub(60)..inicio]
+        .iter()
+        .map(u8::to_ascii_lowercase)
+        .collect();
+    rotulos
+        .iter()
+        .any(|r| ventana.windows(r.len()).any(|w| w == *r))
+}
+
+/// Recorre los números de `b` (cada uno una vez) y devuelve el primero que
+/// `acepta`, con su tramo.
+fn primer_numero(
+    b: &[u8],
+    max: usize,
+    barra: bool,
+    acepta: impl Fn(&str, usize) -> bool,
+) -> Option<Range<usize>> {
+    let mut i = 0;
+    while i < b.len() {
+        if !b[i].is_ascii_digit() || (i > 0 && b[i - 1].is_ascii_alphanumeric()) {
+            i += 1;
+            continue;
+        }
+        match cifras_desde(b, i, max, barra) {
+            Some((cifras, fin)) => {
+                if acepta(&cifras, i) {
+                    return Some(i..fin);
+                }
+                i = fin.max(i + 1);
+            }
+            None => i += 1,
+        }
+    }
+    None
+}
+
+/// **CLABE** (México): 18 cifras, la última de control (pesos 3, 7, 1 y cada
+/// producto módulo 10), **con el rótulo «CLABE»** delante: los estados de
+/// cuenta y los datos para una transferencia siempre lo imprimen.
+fn find_clabe(text: &str) -> Option<Range<usize>> {
+    let b = text.as_bytes();
+    primer_numero(b, 18, false, |d, inicio| {
+        if d.len() != 18 || !rotulo_antes(b, inicio, &[b"clabe"]) {
+            return false;
+        }
+        let suma: u32 = d
+            .bytes()
+            .take(17)
+            .enumerate()
+            .map(|(k, c)| ((c - b'0') as u32 * [3, 7, 1][k % 3]) % 10)
+            .sum();
+        (10 - suma % 10) % 10 == (d.as_bytes()[17] - b'0') as u32
+    })
+}
+
+/// Los rótulos que acompañan a un número de la Seguridad Social, en España
+/// («Nº de afiliación», «NAF», «NUSS») y en México («NSS», «IMSS»).
+const ROTULOS_NSS: &[&[u8]] = &[
+    b"afiliaci",
+    b"seguridad social",
+    b"seguro social",
+    b"nuss",
+    b"naf",
+    b"nss",
+    b"imss",
+];
+
+/// **Número de la Seguridad Social**, con su rótulo delante:
+///
+/// - **España** (NUSS, 12 cifras): provincia, número y dos de control, que son
+///   provincia y número leídos juntos módulo 97 (si el número no llega a
+///   10.000.000, provincia × 10.000.000 + número). Se escribe a menudo
+///   `28/12345678/40`.
+/// - **México** (NSS del IMSS, 11 cifras): la última es de control por Luhn.
+fn find_nss(text: &str) -> Option<Range<usize>> {
+    let b = text.as_bytes();
+    primer_numero(b, 12, true, |d, inicio| {
+        let control = match d.len() {
+            12 => {
+                let provincia: u64 = d[..2].parse().unwrap_or(0);
+                let numero: u64 = d[2..10].parse().unwrap_or(0);
+                let dc: u64 = d[10..].parse().unwrap_or(u64::MAX);
+                let valor = if numero < 10_000_000 {
+                    provincia * 10_000_000 + numero
+                } else {
+                    provincia * 100_000_000 + numero
+                };
+                (matches!(provincia, 1..=53) || provincia == 66) && valor % 97 == dc
+            }
+            11 => luhn(d),
+            _ => false,
+        };
+        control && rotulo_antes(b, inicio, ROTULOS_NSS)
+    })
+}
+
 /// Tarjeta de pago: Luhn **y** prefijo de emisor conocido.
 ///
 /// Luhn sola acierta por casualidad una vez de cada diez, que en un disco lleno
@@ -776,5 +984,74 @@ mod tests {
         let s = scan("DATABASE_PASSWORD=Zx9!kqm2LpVt").expect("deberia disparar");
         assert!(!s.rule.contains("Zx9"));
         assert_eq!(s.rule, "contenido:variable-con-secreto");
+    }
+
+    /// El RFC inventado de Ana Ruiz (15/05/1990), con su dígito bien.
+    const RFC: &str = "RUAA900515A18";
+
+    #[test]
+    fn el_rfc_de_una_persona_es_sensible() {
+        let t = format!("Constancia de situación fiscal\nRFC: {RFC}\nRégimen…");
+        let (s, r) = locate(&t).unwrap();
+        assert_eq!((s.rule, s.level), ("contenido:rfc", Sensitivity::Sensitive));
+        assert_eq!(&t[r], RFC);
+        // El digito 10 se escribe A.
+        assert_eq!(nivel("RUAA900515ABA"), Some(Sensitivity::Sensitive));
+    }
+
+    #[test]
+    fn un_rfc_sin_su_digito_o_de_empresa_no_dispara() {
+        assert_eq!(nivel("RUAA900515A17"), None, "dígito verificador");
+        assert_eq!(nivel("RUAA901315A18"), None, "mes 13");
+        assert_eq!(nivel("ruaa900515a18"), None, "en minúsculas");
+        // La CURP empieza igual que el RFC: sigue siendo CURP, no RFC.
+        assert_eq!(scan(CURP).unwrap().rule, "contenido:curp");
+        // El RFC de 12 de una empresa, en cualquier factura: no es de nadie.
+        assert_eq!(nivel("Emisor: AAA010101AAA, Factura 123"), None);
+        assert_eq!(nivel("Ver RFC 7231 y RFC 9110"), None);
+    }
+
+    /// Una CLABE inventada (banco 012) con su dígito bien.
+    const CLABE: &str = "012180001234567899";
+
+    #[test]
+    fn una_clabe_con_su_rotulo_es_sensible() {
+        let t = format!("Datos para transferir. CLABE: {CLABE}");
+        let (s, r) = locate(&t).unwrap();
+        assert_eq!(s.rule, "contenido:clabe");
+        assert_eq!(&t[r], CLABE);
+        assert_eq!(
+            nivel("Cuenta CLABE 012 180 00123456789 9"),
+            Some(Sensitivity::Sensitive),
+            "agrupada como se imprime"
+        );
+    }
+
+    #[test]
+    fn una_clabe_sin_rotulo_o_sin_su_digito_no_dispara() {
+        assert_eq!(nivel(&format!("Pedido {CLABE}")), None, "sin rótulo");
+        assert_eq!(nivel("CLABE 012180001234567898"), None, "dígito");
+        assert_eq!(nivel("CLABE 0121800012345678990"), None, "19 cifras");
+    }
+
+    #[test]
+    fn el_numero_de_la_seguridad_social_con_su_rotulo_es_sensible() {
+        for t in [
+            "Nº afiliación S.S.: 28 12345678 40",
+            "NAF 28/12345678/40",
+            "Número de Seguridad Social 280123456742",
+            "NSS (IMSS): 12345678903",
+        ] {
+            let (s, _) = locate(t).unwrap_or_else(|| panic!("{t}"));
+            assert_eq!(s.rule, "contenido:seguridad-social", "{t}");
+        }
+    }
+
+    #[test]
+    fn un_numero_de_la_seguridad_social_sin_rotulo_o_mal_no_dispara() {
+        assert_eq!(nivel("Expediente 28 12345678 40"), None, "sin rótulo");
+        assert_eq!(nivel("NAF 28/12345678/41"), None, "control español");
+        assert_eq!(nivel("NAF 99/12345678/40"), None, "provincia");
+        assert_eq!(nivel("NSS 12345678904"), None, "Luhn");
     }
 }
