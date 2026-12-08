@@ -1,15 +1,15 @@
 # Estado del proyecto — empieza aquí
 
-**Última revisión:** 2026-12-02
+**Última revisión:** 2026-12-08
 
 Una página para retomar el proyecto sin leer las 2.000 líneas de agosto. El
 diseño completo está en [`PROJECT-MASTER.md`](PROJECT-MASTER.md); el porqué de
 cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 [bitácora](archivo/bitacora-agosto-2026.md).
 
-## Hoy, en corto — 2026-12-02
+## Hoy, en corto — 2026-12-08
 
-- **Versión publicada: 0.0.6** (2026-12-01). Desde la 0.0.3 (2026-11-14) la app instalada se
+- **Versión publicada: 0.0.7** (2026-12-02). Desde la 0.0.3 (2026-11-14) la app instalada se
   actualiza sola con versiones firmadas ([ADR-0037](adr/0037-actualizaciones-firmadas-desde-la-laptop.md)):
   al abrirla ofrece «Actualizar» y sólo instala lo que firma la llave de publicación.
 - **La puerta de Aetheris está en uso.** Se validó en Windows el 2026-11-24 (PR #35), la batería de
@@ -25,8 +25,8 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
   `no_es_documento` a lo demás ([ADR-0042](adr/0042-abrir-solo-documentos.md)), y `localizar`
   también encuentra por nombre, carpeta y colección
   ([ADR-0043](adr/0043-localizar-tambien-por-nombre.md)).
-- **Preparando la 0.0.7, para meter los documentos reales** (JP, 2026-12-02): tres piezas que se
-  publican juntas. La primera, **«Sin leer»** ([ADR-0044](adr/0044-lo-que-no-pude-leer.md)): una
+- **En la 0.0.7, para meter los documentos reales** (JP, 2026-12-02): tres piezas publicadas
+  juntas. La primera, **«Sin leer»** ([ADR-0044](adr/0044-lo-que-no-pude-leer.md)): una
   vista con cada documento que no entró en la búsqueda (con contraseña, escaneo sin texto, sólo en
   la nube, formato que no se lee) y qué hacer con él; `obrain sin-leer` en la terminal. Al hacerla
   salió que un documento que fallaba al leerse no aparecía en ninguna parte de la app. La segunda, **la
@@ -35,6 +35,11 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
   **el respaldo se recuerda** ([ADR-0046](adr/0046-el-respaldo-se-recuerda-y-se-hace-solo.md)):
   la app apunta cuándo fue el último, avisa en el Inicio si pasan más de 30 días o falló, y si lo
   enciendes respalda sola al abrirse, cada 1, 7 o 30 días, en la carpeta que elijas.
+- **Esconder algo de dentro de una carpeta: no hace falta** (JP, 2026-12-08). Lo que JP quería era
+  poder dejar con un clic lo privado fuera del alcance de Aetheris, sin que Brain lo deje de leer, y
+  eso ya es «Marcar como sensible» (la carpeta desde su cabecera, un archivo desde su vista previa):
+  la puerta no sirve lo sensible a ningún modelo. Con la 0.0.7 no queda nada pendiente para empezar a
+  meter los documentos reales.
 
 Lo de abajo conserva su fecha: es la historia de cada pieza, y donde dice «falta» puede que ya no
 falte. Lo que manda para el estado de hoy es esta sección.
@@ -390,8 +395,8 @@ lo más importante, toda mi vida que quiero que se muestre»*. La mitad ya está
 Faltaban dos piezas: ~~**quitar una carpeta** de la app~~ **hecho el
 2026-11-03** (PR #19: retirar una biblioteca desde la interfaz o con la orden
 `obrain`), y **esconder algo de dentro** (una subcarpeta o un archivo que no
-quieres que salga), que sigue en el §10 del maestro con lo que hay que
-decidir; se programa cuando lo elijas.
+quieres que salga), que **ya no hace falta** (2026-12-08): lo privado se
+marca como sensible y la puerta no lo sirve; ver el §10 del maestro.
 
 **Congelado** (no se borra, no se sigue): sesiones de trabajo y puentes,
 detección de versiones, el USN Change Journal, sincronización entre
