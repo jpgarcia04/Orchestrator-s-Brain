@@ -40,6 +40,10 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
   eso ya es «Marcar como sensible» (la carpeta desde su cabecera, un archivo desde su vista previa):
   la puerta no sirve lo sensible a ningún modelo. Con la 0.0.7 no queda nada pendiente para empezar a
   meter los documentos reales.
+- **Siguiente versión (sin publicar):** el texto también protege un documento por el **RFC** de una
+  persona, la **CLABE** y el **número de la Seguridad Social** (español o del IMSS), cada uno con su
+  dígito de control y, la CLABE y el NSS, con su rótulo al lado
+  ([ADR-0047](adr/0047-rfc-clabe-y-seguridad-social.md)). Llega con la autoactualización.
 
 Lo de abajo conserva su fecha: es la historia de cada pieza, y donde dice «falta» puede que ya no
 falte. Lo que manda para el estado de hoy es esta sección.
