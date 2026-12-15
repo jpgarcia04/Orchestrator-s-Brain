@@ -7,6 +7,48 @@ diseño completo está en [`PROJECT-MASTER.md`](PROJECT-MASTER.md); el porqué d
 cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 [bitácora](archivo/bitacora-agosto-2026.md).
 
+## Estado en corto
+
+- **Revisado:** 2026-12-15
+- **En pausa:** no
+- **Versión:** 0.0.7 publicada (2026-12-02) e instalada; la app se actualiza sola con lo que se
+  publica firmado.
+
+### Qué cambió
+
+- 2026-12-08: #45, el texto también protege un documento por RFC, CLABE y número de la Seguridad
+  Social ([ADR-0047](adr/0047-rfc-clabe-y-seguridad-social.md)). Sin publicar.
+- 2026-12-08: #44, esconder algo dentro de una carpeta no hace falta: ya lo hace «Marcar como
+  sensible».
+- 2026-12-02: 0.0.7, «Sin leer», CURP y zona MRZ, y el respaldo que se recuerda.
+
+### Te toca a JP
+
+- Publicar la siguiente versión con su llave (`tools\publicar.ps1`): lleva la ADR-0047.
+- Cuando quiera: meter sus carpetas de documentos reales y marcar lo privado como sensible.
+
+### Espera a un agente
+
+- Nada.
+
+### Bloqueado por
+
+- Nada.
+
+### Decisiones abiertas
+
+- Ninguna.
+
+### Siguiente paso
+
+Publicar la siguiente versión y empezar a meter los documentos reales.
+
+_Formato común del ecosistema de JP: las mismas secciones, con los mismos títulos, en la página de
+estado de cada repositorio, para que una persona, un agente o DevHQ sepa en un minuto en qué va.
+Quien cambie algo de esto (un PR fusionado, una medida, una reinstalación, una decisión) lo pone al
+día en el mismo PR, con la fecha de «Revisado». Lo que no se sabe se escribe como pregunta, nunca se
+inventa._
+
 ## Hoy, en corto — 2026-12-08
 
 - **Versión publicada: 0.0.7** (2026-12-02). Desde la 0.0.3 (2026-11-14) la app instalada se
