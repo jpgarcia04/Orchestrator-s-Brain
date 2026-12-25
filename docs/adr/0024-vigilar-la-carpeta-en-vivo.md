@@ -4,6 +4,7 @@
 - **Fecha:** 2026-09-23
 - **Decide:** lo que faltaba de M5c («lo nuevo aparece sin lanzar nada») y la Fase 3.5 del maestro (§9)
 - **Depende de:** [ADR-0018](0018-bibliotecas.md), [ADR-0023](0023-vencimientos.md)
+- **Cambio aceptado** (2026-12-26): [ADR-0048](0048-numeros-tachados-y-copia-sin-lo-reservado.md). Vale cuando se construya.
 
 ## Contexto
 

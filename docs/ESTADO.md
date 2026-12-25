@@ -9,13 +9,16 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ## Estado en corto
 
-- **Revisado:** 2026-12-15
+- **Revisado:** 2026-12-26
 - **En pausa:** no
 - **Versión:** 0.0.7 publicada (2026-12-02) e instalada; la app se actualiza sola con lo que se
   publica firmado.
 
 ### Qué cambió
 
+- 2026-12-26: aceptada la [ADR-0048](adr/0048-numeros-tachados-y-copia-sin-lo-reservado.md): dar a
+  Aetheris los documentos protegidos sólo por un número, con el número tachado, y una copia sin lo
+  reservado para un servidor en casa. Nada construido.
 - 2026-12-08: #45, el texto también protege un documento por RFC, CLABE y número de la Seguridad
   Social ([ADR-0047](adr/0047-rfc-clabe-y-seguridad-social.md)). Sin publicar.
 - 2026-12-08: #44, esconder algo dentro de una carpeta no hace falta: ya lo hace «Marcar como
@@ -29,7 +32,7 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ### Espera a un agente
 
-- Nada.
+- Construir la ADR-0048 hasta la puerta (puntos 1 a 5), con el plan aprobado por JP.
 
 ### Bloqueado por
 
