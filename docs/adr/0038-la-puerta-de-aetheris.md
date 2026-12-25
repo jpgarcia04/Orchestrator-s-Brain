@@ -13,8 +13,7 @@
   [ADR-0036](0036-identidad-entre-bibliotecas.md),
   [ADR-0037](0037-actualizaciones-firmadas-desde-la-laptop.md)
 - **Fuente:** `main` en `e520611`, leído sin ejecutar nada y sin abrir ninguna base.
-- **Propuesta de cambio** (2026-12-25): [ADR-0048](0048-numeros-tachados-y-copia-sin-lo-reservado.md). Vale
-  cuando JP la acepte y se construya.
+- **Cambio aceptado** (2026-12-26): [ADR-0048](0048-numeros-tachados-y-copia-sin-lo-reservado.md). Vale cuando se construya.
 
 ## Contexto
 

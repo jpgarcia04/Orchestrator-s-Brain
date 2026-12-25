@@ -1,9 +1,8 @@
 # ADR-0048 — Los números se tachan para que el resto se pueda leer, y una copia que nace sin lo reservado
 
-- **Estado:** Propuesta (2026-12-25, desde el proyecto Ecosistema). JP eligió ese día qué puede leer un
+- **Estado:** Aceptada por JP el 2026-12-26 (escrita el 25 desde el proyecto Ecosistema). JP eligió qué puede leer un
   modelo remoto («Normal y números tachados») y que los datos se consulten también desde un servidor en
-  casa, con una copia que manda la máquina principal. Cómo se cumple queda aceptado si fusiona el PR que
-  trae este documento. **No hay nada construido.**
+  casa, con una copia que manda la máquina principal. **No hay nada construido.**
 - **Fecha:** 2026-12-25
 - **Cambia:** [ADR-0038](0038-la-puerta-de-aetheris.md) («sólo lo normal» y las tres posiciones del
   ajuste) y [ADR-0024](0024-vigilar-la-carpeta-en-vivo.md) (sólo se indexa con la ventana abierta).

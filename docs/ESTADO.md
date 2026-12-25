@@ -9,14 +9,14 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ## Estado en corto
 
-- **Revisado:** 2026-12-25
+- **Revisado:** 2026-12-26
 - **En pausa:** no
 - **Versión:** 0.0.7 publicada (2026-12-02) e instalada; la app se actualiza sola con lo que se
   publica firmado.
 
 ### Qué cambió
 
-- 2026-12-25: propuesta la [ADR-0048](adr/0048-numeros-tachados-y-copia-sin-lo-reservado.md): dar a
+- 2026-12-26: aceptada la [ADR-0048](adr/0048-numeros-tachados-y-copia-sin-lo-reservado.md): dar a
   Aetheris los documentos protegidos sólo por un número, con el número tachado, y una copia sin lo
   reservado para un servidor en casa. Nada construido.
 - 2026-12-08: #45, el texto también protege un documento por RFC, CLABE y número de la Seguridad
@@ -27,13 +27,12 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ### Te toca a JP
 
-- Revisar la ADR-0048 (pareja de la decisión 0022 de Aetheris). Fusionarla es aceptarla.
 - Publicar la siguiente versión con su llave (`tools\publicar.ps1`): lleva la ADR-0047.
 - Cuando quiera: meter sus carpetas de documentos reales y marcar lo privado como sensible.
 
 ### Espera a un agente
 
-- Construir la ADR-0048 hasta la puerta (puntos 1 a 5), cuando JP la acepte.
+- Construir la ADR-0048 hasta la puerta (puntos 1 a 5), con el plan aprobado por JP.
 
 ### Bloqueado por
 
@@ -41,7 +40,7 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ### Decisiones abiertas
 
-- La ADR-0048, propuesta.
+- Ninguna.
 
 ### Siguiente paso
 
