@@ -89,17 +89,21 @@ const DOCS = {
   normal: { sensitivity: 'normal', claims: [], protection: null },
   clasificado: { sensitivity: 'sensitive', claims: [claim('sensitive', false)], protection: null },
   porCarpeta: { sensitivity: 'sensitive', claims: [claim('sensitive', false)], protection: { folder: 'c', label: 'Identidad', level: 'sensitive', own: false } },
+  porNumeros: { sensitivity: 'sensitive', claims: [claim('sensitive', false)], protection: null, ai: 'por_numeros' },
+  reservado: { sensitivity: 'sensitive', claims: [claim('sensitive', false)], protection: null, ai: 'reservado' },
+  liberado: { sensitivity: 'sensitive', claims: [claim('sensitive', false)], protection: null, ai: 'liberado' },
   boveda: { sensitivity: 'vault', claims: [claim('vault', false)], protection: null },
 };
 let security = noPin;
 let corregidos = [];
+let liberados = [];
 
 globalThis.__brainInvoke = async (command, args = {}) => {
   if (command === 'seguridad') return security;
   if (command === 'entidad') {
     const d = DOCS[args.id];
     return { id: args.id, label: `${args.id}.txt`, path: '/sintetico', facets: [], sensitivity: d.sensitivity,
-      protection: d.protection, by_part: null, parts: [], observed: [], inferred: d.claims, trashed: null, collections: [] };
+      protection: d.protection, by_part: null, parts: [], observed: [], inferred: d.claims, trashed: null, collections: [], ai: d.ai ?? null };
   }
   if (command === 'previsualizar') {
     const blocked = DOCS[args.id].sensitivity !== 'normal' && security.pin && !security.desbloqueada;
@@ -107,6 +111,7 @@ globalThis.__brainInvoke = async (command, args = {}) => {
       kind: blocked ? 'none' : 'text', text: blocked ? null : 'texto sintético', offset: 0, chars: 15, truncated: false,
       highlight: null, image: null, width: 0, height: 0, reason: null, locked: blocked };
   }
+  if (command === 'liberar_para_ia') { liberados.push(args); return null; }
   if (command === 'corregir') { corregidos.push(args); return 'nueva'; }
   throw new Error(`comando inesperado: ${command}`);
 };
@@ -124,6 +129,7 @@ async function abrir(id, seguridad = noPin) {
   security = seguridad;
   pinSession.apply(seguridad);
   corregidos = [];
+  liberados = [];
   app.presentacionLista = true;
   const t = document.createElement('div');
   document.body.append(t);
@@ -166,6 +172,36 @@ test('ni lo de bóveda ni lo bloqueado por el PIN se cambian desde aquí', async
     for (const label of ['marcar como sensible', 'no es sensible']) {
       assert.equal(botones(t, label).length, 0, `${id}: no debería ofrecer «${label}»`);
     }
+    cerrar();
+  }
+});
+
+// ADR-0048: lo que sale por la puerta se dice y se cambia aquí, sin tocar el candado.
+test('lo reservado se suelta con un clic y lo soltado se vuelve a reservar', async () => {
+  for (const [id, label, si] of [['reservado', 'dejar que la IA lo lea', true], ['liberado', 'volver a reservarlo', false]]) {
+    const { t, cerrar } = await abrir(id);
+    assert.match(t.textContent, si ? /La IA\s*No puede leerlo/ : /La IA\s*Puede leerlo con sus números tachados/);
+    botones(t, label)[0].click();
+    await settle();
+    assert.deepEqual(liberados, [{ id, si }]);
+    assert.deepEqual(corregidos, [], 'no cambia su nivel');
+    cerrar();
+  }
+});
+
+test('lo que sale sólo por números se reserva marcándolo', async () => {
+  const { t, cerrar } = await abrir('porNumeros');
+  assert.match(t.textContent, /La IA\s*Puede leerlo con sus números tachados/);
+  botones(t, 'que no lo lea')[0].click();
+  await settle();
+  assert.deepEqual(corregidos, [{ subject: 'porNumeros', predicate: 'sensitivity_level', object: { kind: 'text', value: 'sensitive' } }]);
+  cerrar();
+});
+
+test('de lo normal y de lo de bóveda no se dice nada de la IA', async () => {
+  for (const id of ['normal', 'boveda']) {
+    const { t, cerrar } = await abrir(id);
+    assert.doesNotMatch(t.textContent, /La IA/, id);
     cerrar();
   }
 });

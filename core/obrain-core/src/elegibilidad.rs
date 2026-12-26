@@ -51,6 +51,12 @@ pub enum Elegibles {
     /// resultado; así va por la clave de la entidad y por
     /// `idx_extractions_text_hash` (lo comprueba una prueba de su plan).
     SoloNormal,
+    /// **Los candidatos a salir tachados** (ADR-0048): lo sensible —nunca la
+    /// bóveda— publicado, con ruta vigente e identidad confirmada. Estar aquí
+    /// **no es permiso para salir**: es de donde parte
+    /// `obrain_guard::soltable`, que vuelve a calcular todas las razones de
+    /// cada uno. No lo usa ninguna búsqueda.
+    Protegido,
 }
 
 /// Expresión SQL con la **ruta vigente** de la entidad `entity` en
@@ -126,6 +132,13 @@ impl Elegibles {
                                                    AND otra.entity <> mia.entity
                                                    AND +otra.status = 'ok' AND otra.chars > 0
                                                    AND protegida.sensitivity <> 'normal'))
+                 AND {comun}"
+            ),
+            Elegibles::Protegido => format!(
+                "EXISTS (SELECT 1 FROM entities e
+                          WHERE e.id = {entity} AND e.sensitivity = 'sensitive')
+                 AND EXISTS (SELECT 1 FROM content_publication p
+                              WHERE p.entity = {entity} AND p.state = 'ready')
                  AND {comun}"
             ),
         }

@@ -42,6 +42,7 @@ pub mod embedder;
 pub mod fuse;
 pub mod index;
 pub mod search;
+pub mod tachados;
 
 use embedder::{Embedder, Role};
 use obrain_core::{Method, NewAssertion, Store, TimePoint, Value};

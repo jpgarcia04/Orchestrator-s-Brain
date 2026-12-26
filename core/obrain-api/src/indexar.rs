@@ -308,6 +308,9 @@ pub fn index_with(
         let mut vectores = obrain_embed::EmbedReport::default();
         store.transaction(|s| obrain_embed::embed_all(s, modelo, at, &mut vectores))?;
         r.vectors_new = vectores.vectors_written;
+        // Los del texto tachado (ADR-0048), con los niveles y las relaciones
+        // de esta pasada ya escritos.
+        store.transaction(|s| crate::vitrina::vectorizar(s, modelo, TimePoint::at(at)))?;
         r.semantic = true;
     }
 

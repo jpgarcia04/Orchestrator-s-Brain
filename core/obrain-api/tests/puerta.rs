@@ -647,7 +647,7 @@ fn la_puerta_por_stdio_contesta_lo_mismo_que_el_nucleo_y_no_cambia_la_base() {
     );
     // La notificación no tiene respuesta: ocho peticiones, ocho respuestas.
     assert_eq!(r.len(), 8, "{r:?}");
-    assert_eq!(r[0]["result"]["serverInfo"]["version"], "1");
+    assert_eq!(r[0]["result"]["serverInfo"]["version"], "2");
     assert_eq!(r[1]["result"]["tools"].as_array().unwrap().len(), 3);
 
     // Lo que dio el núcleo, abierto como lo abre la puerta.

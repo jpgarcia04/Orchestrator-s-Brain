@@ -510,17 +510,22 @@ impl Store {
     /// modelo ni crea tablas de M4 en un Store que sólo tiene el esquema core.
     /// El historial permanece consultable con un `known` anterior a `at`.
     fn revoke_embeddings(&self, id: &EntityId, at: i64) -> Result<bool> {
-        let has_vectors: bool = self.conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vectors')",
-            [],
-            |r| r.get(0),
-        )?;
-        let vectors = if has_vectors {
-            self.conn
-                .execute("DELETE FROM vectors WHERE entity = ?1", [id.as_str()])?
-        } else {
-            0
-        };
+        // Las dos proyecciones de M4: la del texto y la del texto tachado
+        // (ADR-0048).
+        let mut vectors = 0;
+        for table in ["vectors", "vectores_tachados"] {
+            let exists: bool = self.conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+                [table],
+                |r| r.get(0),
+            )?;
+            if exists {
+                vectors += self.conn.execute(
+                    &format!("DELETE FROM {table} WHERE entity = ?1"),
+                    [id.as_str()],
+                )?;
+            }
+        }
         let claims = self.conn.execute(
             "UPDATE assertions SET retracted_at = ?2 WHERE subject = ?1
              AND predicate IN ('embedded_with', 'vector_count')

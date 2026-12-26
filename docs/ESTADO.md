@@ -18,7 +18,8 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 - 2026-12-26: aceptada la [ADR-0048](adr/0048-numeros-tachados-y-copia-sin-lo-reservado.md): dar a
   Aetheris los documentos protegidos sólo por un número, con el número tachado, y una copia sin lo
-  reservado para un servidor en casa. Nada construido.
+  reservado para un servidor en casa. Construidos los puntos 1 a 5 (la cuarta posición de la puerta,
+  «dejar que la IA lo lea» y el contrato `2`). Sin publicar.
 - 2026-12-08: #45, el texto también protege un documento por RFC, CLABE y número de la Seguridad
   Social ([ADR-0047](adr/0047-rfc-clabe-y-seguridad-social.md)). Sin publicar.
 - 2026-12-08: #44, esconder algo dentro de una carpeta no hace falta: ya lo hace «Marcar como
@@ -27,12 +28,16 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ### Te toca a JP
 
-- Publicar la siguiente versión con su llave (`tools\publicar.ps1`): lleva la ADR-0047.
+- Publicar la siguiente versión con su llave (`tools\publicar.ps1`): lleva la ADR-0047 y la
+  cuarta posición de la ADR-0048. **Antes**, `git pull` en Aetheris: el que no conozca el contrato `2`
+  deja de hablar con Brain.
 - Cuando quiera: meter sus carpetas de documentos reales y marcar lo privado como sensible.
 
 ### Espera a un agente
 
-- Construir la ADR-0048 hasta la puerta (puntos 1 a 5), con el plan aprobado por JP.
+- Pasar la batería de ataques de Aetheris contra la cuarta posición, con documentos inventados. Hasta
+  entonces no se enciende.
+- Construir la copia para el servidor (ADR-0048, puntos 6 y 7), cuando toque la etapa 3.
 
 ### Bloqueado por
 
@@ -44,7 +49,7 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ### Siguiente paso
 
-Publicar la siguiente versión y empezar a meter los documentos reales.
+La batería de ataques contra la cuarta posición; después, publicar una sola vez con todo dentro.
 
 _Formato común del ecosistema de JP: las mismas secciones, con los mismos títulos, en la página de
 estado de cada repositorio, para que una persona, un agente o DevHQ sepa en un minuto en qué va.
@@ -126,7 +131,7 @@ ver [progreso](PROGRESO-CONFIANZA.md). Con eso y el modelo local de Aetheris
 ya medido, el [ADR-0039](adr/0039-la-puerta-de-aetheris-se-adelanta.md)
 adelanta la puerta: se construye ya, con tres condiciones antes de encenderla.
 Hechos los pasos 1 a 5: la apertura de sólo lectura, la regla de las copias,
-las tres herramientas en el núcleo, el interruptor de tres posiciones en el
+las tres herramientas en el núcleo, el interruptor (hoy de cuatro posiciones) en el
 panel de Seguridad, apagado de fábrica, y el modo `obrain-app --puerta` (MCP
 por stdio, sin ventana; contrato en [PUERTA-AETHERIS](PUERTA-AETHERIS.md)).
 El paso 6, la batería de Aetheris, ya corre contra la puerta de verdad sobre

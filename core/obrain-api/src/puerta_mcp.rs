@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 /// La versión del contrato de la puerta (ADR-0038, ajuste 6). Es la que va en
 /// `serverInfo.version` y sólo cambia cuando cambia la forma de una
 /// herramienta, no con cada versión de la aplicación.
-pub const VERSION_DEL_CONTRATO: &str = "1";
+pub const VERSION_DEL_CONTRATO: &str = "2";
 
 /// El nombre con el que se presenta, el que Aetheris comprueba.
 pub const NOMBRE: &str = "obrain";
@@ -348,8 +348,10 @@ fn inicio(params: &Value) -> Value {
             "title": "Orchestrator's Brain",
             "version": VERSION_DEL_CONTRATO,
         },
-        "instructions": "Sólo lectura de lo normal ya clasificado en Brain. \
-            Lo sensible, lo de bóveda y lo sin clasificar no se consultan.",
+        "instructions": "Sólo lectura de lo normal ya clasificado en Brain y, si el ajuste lo \
+            permite, de documentos sensibles con sus números tachados (tachado: true): el número \
+            está en Brain y no se da. Lo demás sensible, lo de bóveda y lo sin clasificar no se \
+            consultan.",
         "_meta": { "dev.obrain/aplicacion": env!("CARGO_PKG_VERSION") },
     })
 }
@@ -385,8 +387,9 @@ pub fn herramientas() -> Value {
         {
             "name": "localizar",
             "title": "Localizar en Brain",
-            "description": "Nombres y rutas, relativas a su biblioteca, de los documentos normales \
-                que tienen que ver con la consulta. No trae ningún texto de dentro. Con la puerta \
+            "description": "Nombres y rutas, relativas a su biblioteca, de los documentos que \
+                pueden salir y tienen que ver con la consulta. tachado dice si alguno lleva \
+                números tachados. No trae ningún texto de dentro. Con la puerta \
                 apagada responde no_disponible, motivo apagada.",
             "inputSchema": busqueda,
             "annotations": anotaciones,
@@ -394,8 +397,10 @@ pub fn herramientas() -> Value {
         {
             "name": "leer",
             "title": "Leer de Brain",
-            "description": "Pasajes literales de los documentos normales que tienen que ver con la \
-                consulta, cada uno con su documento, su método (bm25 o knn) y dos fechas. Con la \
+            "description": "Pasajes literales de los documentos que pueden salir y tienen que ver con la \
+                consulta, cada uno con su documento, su método (bm25 o knn) y dos fechas. Con \
+                tachado: true, sus números de cuenta, identidad y tarjeta van cambiados por una \
+                marca como [IBAN tachado]. Con la \
                 puerta apagada o en «sólo localizar» responde no_disponible, motivo apagada.",
             "inputSchema": busqueda,
             "annotations": anotaciones,
@@ -403,7 +408,7 @@ pub fn herramientas() -> Value {
         {
             "name": "documento",
             "title": "Ficha de un documento",
-            "description": "La ficha de un documento normal por su identificador: ruta completa, \
+            "description": "La ficha de un documento que puede salir, por su identificador: ruta completa, \
                 colecciones, caducidad con su procedencia y relaciones deterministas. Para todo \
                 lo demás responde no_disponible, motivo fuera_de_la_puerta. Con la puerta apagada \
                 o en «sólo localizar», motivo apagada.",
@@ -578,7 +583,7 @@ mod tests {
             r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#,
         );
         assert_eq!(r["result"]["serverInfo"]["name"], "obrain");
-        assert_eq!(r["result"]["serverInfo"]["version"], "1");
+        assert_eq!(r["result"]["serverInfo"]["version"], "2");
         assert_eq!(r["result"]["protocolVersion"], "2025-03-26");
         assert_eq!(
             r["result"]["capabilities"],

@@ -173,6 +173,10 @@ pub fn expire(store: &Store, now: i64) -> crate::Result<usize> {
 pub(crate) fn purge(store: &Store, e: &EntityId) -> obrain_core::Result<()> {
     let c = store.conn();
     c.execute("DELETE FROM vectors WHERE entity = ?1", [e.as_str()])?;
+    c.execute(
+        "DELETE FROM vectores_tachados WHERE entity = ?1",
+        [e.as_str()],
+    )?;
     c.execute("DELETE FROM chunks WHERE entity = ?1", [e.as_str()])?;
     c.execute("DELETE FROM extractions WHERE entity = ?1", [e.as_str()])?;
     c.execute(

@@ -47,6 +47,10 @@ use crate::store::Store;
 /// ninguna.
 pub const CONTENTS_SENSITIVITY: &str = "contents_sensitivity";
 
+/// Que el usuario dejó salir este documento con sus números tachados
+/// (ADR-0048, punto 3). No es un nivel: el documento sigue siendo sensible.
+pub const RELEASED_TO_AI: &str = "released_to_ai";
+
 /// Un documento dentro de otro: el de dentro `part_of` el de fuera
 /// (ADR-0030). Vive aquí porque de él sale la tercera fuente de sensibilidad;
 /// el enlazador que lo escribe usa esta misma constante.

@@ -4,7 +4,8 @@
 
   Dice sin rodeos qué recibe Aetheris en cada posición: que lo normal puede
   salir, que los nombres de carpetas y colecciones también, y que lo protegido
-  nunca, tengas PIN o no. La posición la decide el núcleo: esta vista sólo
+  nunca, tengas PIN o no, salvo lo que la cuarta posición deja salir con sus
+  números tachados (ADR-0048). La posición la decide el núcleo: esta vista sólo
   enseña la que él devuelve y, si no la pudo leer, no marca ninguna.
 -->
 <script lang="ts">
@@ -34,6 +35,16 @@
       texto:
         "Además, pasajes literales del texto de lo normal y la ficha de un documento, con su ruta " +
         "completa en este equipo.",
+    },
+    {
+      valor: "localizar_y_leer_tachado",
+      titulo: "Además, lo protegido sólo por números, tachado",
+      texto:
+        "También los documentos sensibles que sólo lo son por un número (IBAN, DNI o NIE, CURP, RFC, CLABE o " +
+        "tarjeta), como un contrato, y los que tú sueltes uno a uno. Esos números salen tachados. Los nombres, " +
+        "las direcciones, las cantidades y las fechas salen tal cual. Lo que parece de salud, una nómina, un " +
+        "extracto de banco o un documento de identidad se queda, pero no lo atrapa todo: marca como sensible " +
+        "la carpeta que no quieras que salga nunca.",
     },
   ];
   const orden = (p: PosicionPuerta) => opciones.findIndex((o) => o.valor === p);
@@ -86,7 +97,8 @@
   <p>
     Con la puerta abierta, Aetheris puede preguntarle a Brain por tus documentos desde este mismo equipo, sin red.
     Sólo le llega <strong>lo normal ya clasificado</strong>: nunca lo sensible, lo de bóveda ni lo que está sin
-    clasificar, tengas PIN o no. Aetheris no puede cambiar este ajuste; sólo esta ventana.
+    clasificar, tengas PIN o no. La última opción es la única que suelta algo sensible, y con sus números tachados.
+    Aetheris no puede cambiar este ajuste; sólo esta ventana.
   </p>
 
   <div class="opciones" role="radiogroup" aria-label="Qué recibe Aetheris">

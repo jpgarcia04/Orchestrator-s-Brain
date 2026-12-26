@@ -238,9 +238,17 @@ export interface VistaEntidad {
   inferred: Claim[];
   /** Está en la papelera: ya no está en tu bóveda (ADR-0025). */
   trashed: EnPapelera | null;
+  /** Qué puede leer la IA de él, si es sensible (ADR-0048). */
+  ai: SalidaIa | null;
   /** Las colecciones donde lo metiste (ADR-0031). */
   collections: Pertenece[];
 }
+
+/**
+ * `por_numeros`: sólo está protegido por números, y sale con ellos tachados.
+ * `liberado`: lo soltaste tú. `reservado`: no sale, y se puede soltar.
+ */
+export type SalidaIa = "por_numeros" | "liberado" | "reservado";
 
 /** Una colección tuya (ADR-0031), para la barra lateral y su vista. */
 export interface Coleccion {
@@ -729,10 +737,10 @@ export async function seguridad(): Promise<Seguridad> {
 // ── la puerta de Aetheris (ADR-0038, ADR-0039) ──
 
 /**
- * Las tres posiciones del interruptor de la puerta. Sin ajuste, o con uno que
+ * Las cuatro posiciones del interruptor de la puerta. Sin ajuste, o con uno que
  * el núcleo no entiende, está `apagada`.
  */
-export type PosicionPuerta = "apagada" | "solo_localizar" | "localizar_y_leer";
+export type PosicionPuerta = "apagada" | "solo_localizar" | "localizar_y_leer" | "localizar_y_leer_tachado";
 
 /** En qué posición está la puerta de Aetheris. */
 export const puertaPosicion = () => invoke<PosicionPuerta>("puerta_posicion");
@@ -743,6 +751,13 @@ export const puertaPosicion = () => invoke<PosicionPuerta>("puerta_posicion");
  * con qué escribir el ajuste.
  */
 export const puertaPoner = (posicion: PosicionPuerta) => invoke<void>("puerta_poner", { posicion });
+
+/**
+ * «Dejar que la IA lo lea» (ADR-0048): un documento sensible sale por la
+ * puerta con sus números tachados. Con `si` en `false` vuelve a quedar
+ * reservado. No cambia su nivel.
+ */
+export const liberarParaIa = (id: string, si: boolean) => invoke<void>("liberar_para_ia", { id, si });
 
 /** La clave de recuperación, para enseñarla. Con PIN, sólo desbloqueado. */
 export const claveRecuperacion = () => read<string | null>("clave_recuperacion");

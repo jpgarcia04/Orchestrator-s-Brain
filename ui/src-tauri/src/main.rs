@@ -595,11 +595,18 @@ fn puerta_posicion(cerebro: State<'_, Cerebro>) -> Result<Posicion, String> {
 }
 
 /// Mueve el interruptor de la puerta de Aetheris. Abrir más pide el PIN si lo
-/// hay; cerrar nunca se bloquea. Una posición que no es ninguna de las tres no
+/// hay; cerrar nunca se bloquea. Una posición que no es ninguna de las cuatro no
 /// llega al núcleo: no se deserializa.
 #[tauri::command]
 fn puerta_poner(posicion: Posicion, cerebro: State<'_, Cerebro>) -> Result<(), String> {
     con(&cerebro, |b| b.set_gate_position(posicion))
+}
+
+/// «Dejar que la IA lo lea», o volver a reservarlo (ADR-0048, punto 3). Con
+/// PIN, desbloqueado; nunca algo de bóveda.
+#[tauri::command]
+fn liberar_para_ia(id: String, si: bool, cerebro: State<'_, Cerebro>) -> Result<(), String> {
+    con(&cerebro, |b| b.release_to_ai(&EntityId(id), si))
 }
 
 /// La clave de recuperación, para enseñarla. Con PIN, desbloqueado.
@@ -1784,6 +1791,7 @@ fn main() {
             abrir_carpeta_salvaguarda,
             puerta_posicion,
             puerta_poner,
+            liberar_para_ia,
             actualizacion_buscar,
             actualizacion_instalar
         ])

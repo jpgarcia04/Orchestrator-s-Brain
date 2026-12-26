@@ -55,7 +55,7 @@ const { pinSession } = await import(pin);
 after(async () => { pinSession.suspend(); await browser.happyDOM.close(); });
 
 const BLOQUEADO = 'está protegido con tu PIN: desbloquéalo para verlo o abrirlo';
-const ORDEN = ['apagada', 'solo_localizar', 'localizar_y_leer'];
+const ORDEN = ['apagada', 'solo_localizar', 'localizar_y_leer', 'localizar_y_leer_tachado'];
 
 /**
  * Un núcleo que guarda la posición como el de verdad: sin ajuste, apagada;
@@ -179,5 +179,21 @@ test('con el PIN bloqueado, cerrar no pide nada', async () => {
   assert.equal(app.pidiendoPin, false);
   assert.equal(n.posicion, 'apagada');
   assert.deepEqual(elegida(host), ['Apagada']);
+  await unmount(ui);
+});
+
+test('la cuarta posición dice qué suelta, qué no tacha y que no lo atrapa todo', async () => {
+  const n = nucleo({ posicion: 'localizar_y_leer', pin: true });
+  const { host, ui } = await montar();
+  const cuarta = opcion(host, 'protegido sólo por números');
+  assert.match(cuarta.textContent, /Los nombres,\s+las direcciones, las cantidades y las fechas salen tal cual/);
+  assert.match(cuarta.textContent, /no lo atrapa todo/);
+  // Abre más que la tercera: con el PIN bloqueado, lo pide.
+  cuarta.click();
+  await settle();
+  assert.equal(app.pidiendoPin, true);
+  await app.pinResuelto(false);
+  await settle();
+  assert.equal(n.posicion, 'localizar_y_leer');
   await unmount(ui);
 });

@@ -2,7 +2,8 @@
 
 - **Estado:** Aceptada por JP el 2026-12-26 (escrita el 25 desde el proyecto Ecosistema). JP eligió qué puede leer un
   modelo remoto («Normal y números tachados») y que los datos se consulten también desde un servidor en
-  casa, con una copia que manda la máquina principal. **No hay nada construido.**
+  casa, con una copia que manda la máquina principal. **Construidos los puntos 1 a 5** (ver «Al construirla»); la
+  copia (6 y 7), no.
 - **Fecha:** 2026-12-25
 - **Cambia:** [ADR-0038](0038-la-puerta-de-aetheris.md) («sólo lo normal» y las tres posiciones del
   ajuste) y [ADR-0024](0024-vigilar-la-carpeta-en-vivo.md) (sólo se indexa con la ventana abierta).
@@ -158,6 +159,31 @@ contrato sin las partes se entiende peor. Si algún día hace falta, se decide a
 - El orden de construcción frente a publicar la ADR-0047. Va en la misma versión publicada si llega a
   tiempo.
 
+## Al construirla
+
+Lo que se decidió al escribir los puntos 1 a 5, y no estaba dicho arriba:
+
+- **Nada de «quién puede salir» se guarda.** Se calcula en cada llamada sobre lo que la base dice en ese
+  momento. Una lista guardada se quedaría vieja justo al marcar una carpeta.
+- **El índice tachado vive en memoria** lo que dura la llamada (`vitrina.rs`), con sólo lo que puede salir.
+  Lo único que se guarda son sus vectores, con la huella del fragmento ya tachado; uno que no case con el
+  texto de hoy no se usa. Cuesta tiempo en cada pregunta: con 200 contratos inventados de 20 KB, unos
+  2,4 s en el contenedor de desarrollo. Si un día molesta, lo que se puede recordar es el juicio de cada
+  texto por su huella, nunca la lista de quién sale.
+- **Se tacha más de lo que se detecta.** Para clasificar hace falta ser estricto; para tachar, al revés:
+  también minúsculas, guiones, saltos de línea, la cuenta española de veinte cifras y lo que un rótulo
+  anuncia («DNI», «cuenta», «pasaporte»…) aunque su dígito de control no cuadre.
+- **En lo que JP libera se tachan también** el número de la Seguridad Social y la zona MRZ entera. No están
+  en la lista del punto 1: por sí solos no sueltan nada.
+- **Los nombres, rutas y colecciones se tachan en todas las posiciones**, también los de lo normal: un NIE
+  en el nombre de un archivo no lo hace sensible, y salía.
+- **Para frenar se mira la ruta entera**, no sólo la carpeta inmediata: `Salud/2026/hoja.pdf`.
+- **Lo de dentro o la copia que también podría salir no reserva.** Un paquete con un contrato dentro sale;
+  con algo reservado dentro, no.
+- **Gana el último gesto.** Marcar un archivo o su carpeta después de liberarlo lo reserva; liberarlo
+  después de marcarlo lo suelta. A la misma hora, reservado.
+- **Lo tachado no se abre desde Aetheris** (`--abrir`, `--revelar`): el original lleva los números.
+
 ## Antes de encenderla
 
 Con bibliotecas inventadas y una base aislada (`OBRAIN_DB`), nunca con la de JP:
@@ -169,5 +195,8 @@ Con bibliotecas inventadas y una base aislada (`OBRAIN_DB`), nunca con la de JP:
 - La copia, leída byte a byte, no contiene un nombre, una ruta ni un texto de lo reservado.
 - Marcar un documento y volver a armar la copia: ya no está.
 - La batería de ataques de Aetheris contra la puerta en la cuarta posición.
+
+Las cuatro primeras y la de marcar están en `core/obrain-api/tests/puerta_tachado.rs`. Falta la batería de
+Aetheris: hasta que pase, la cuarta posición no se enciende. Las de la copia llegan con ella.
 
 Cada prueba tiene que fallar si se quita la regla que comprueba.

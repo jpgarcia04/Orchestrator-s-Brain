@@ -34,6 +34,7 @@
     abrir,
     confirmar as confirmarAsercion,
     corregir,
+    liberarParaIa,
     corregirVencimiento,
     desdeBytes,
     entidad,
@@ -258,6 +259,20 @@
       app.avisar(`No se pudo guardar — ${e}`);
     } finally {
       guardandoNivel = false;
+    }
+  }
+
+  let liberando = $state(false);
+  /** «Dejar que la IA lo lea» (ADR-0048), o volver a reservarlo. */
+  async function liberar(si: boolean): Promise<void> {
+    liberando = true;
+    try {
+      await liberarParaIa(id, si);
+      recarga++;
+    } catch (e) {
+      app.avisar(`No se pudo guardar — ${e}`);
+    } finally {
+      liberando = false;
     }
   }
 
@@ -565,7 +580,7 @@
       </span>
     {:else if confirmandoNormal}
       <span class="cambio">
-        <span class="porque">Dejará de estar protegido. Si la puerta de Aetheris lo deja, su modelo local podrá leerlo.</span>
+        <span class="porque">Dejará de estar protegido. Si la puerta de Aetheris está abierta, podrá leerlo entero, con sus números.</span>
         <span class="acciones-hecho">
           <button class="enlace" disabled={guardandoNivel} onclick={() => ponerSensibilidad("normal")}>sí, no es sensible</button>
           <button class="enlace tenue" disabled={guardandoNivel} onclick={() => (confirmandoNormal = false)}>cancelar</button>
@@ -708,7 +723,7 @@
         </section>
       {/if}
 
-      {#if hechos.length > 0 || leido || ficha.protection || ficha.by_part || puedeAnadirFecha || filaSensibilidad}
+      {#if hechos.length > 0 || leido || ficha.protection || ficha.by_part || puedeAnadirFecha || filaSensibilidad || ficha.ai}
         <Apartado id="sabido" titulo="Lo que sé de este documento">
           {#if leido}
             <div class="hecho"><span class="clave">Leído</span><span>{leido}</span></div>
@@ -786,6 +801,42 @@
             <div class="hecho">
               <span class="clave">Sensibilidad</span>
               <span class="valor">Normal{@render cambiarSensibilidad()}</span>
+            </div>
+          {/if}
+          {#if ficha.ai}
+            <!-- ADR-0048: sigue siendo sensible aquí; esto es lo que sale por la puerta. -->
+            <div class="hecho">
+              <span class="clave">La IA</span>
+              <span class="valor">
+                {#if ficha.ai === "por_numeros"}
+                  Puede leerlo con sus números tachados
+                  <span class="acciones-hecho">
+                    <button
+                      class="enlace"
+                      disabled={guardandoNivel}
+                      onclick={() => ponerSensibilidad("sensitive")}
+                      title="Lo marcas tú como sensible, y así no sale aunque sólo lleve números."
+                    >que no lo lea</button>
+                  </span>
+                {:else if ficha.ai === "liberado"}
+                  Puede leerlo con sus números tachados
+                  <span class="acciones-hecho">
+                    <span class="tuyo"><Check size={13} /> lo soltaste tú</span>
+                    <button class="enlace" disabled={liberando} onclick={() => liberar(false)}>volver a reservarlo</button>
+                  </span>
+                {:else}
+                  No puede leerlo
+                  <span class="acciones-hecho">
+                    <button
+                      class="enlace"
+                      disabled={liberando}
+                      onclick={() => liberar(true)}
+                      title="Sale su texto, también lo que diga de salud, sueldo o identidad. Sólo se tachan los números de cuenta, identidad y tarjeta."
+                    >dejar que la IA lo lea</button>
+                  </span>
+                {/if}
+                <span class="porque">Sólo si la puerta de Aetheris está en su última opción. Los nombres, las direcciones y las cantidades no se tachan.</span>
+              </span>
             </div>
           {/if}
           {#if puedeAnadirFecha}
