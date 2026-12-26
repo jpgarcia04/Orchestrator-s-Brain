@@ -352,6 +352,10 @@ pub const SEED_PREDICATES: &[(&str, &str, &str, &str, Option<&str>)] = &[
         "user",
         None,
     ),
+    // «Dejar que la IA lo lea» (ADR-0048, punto 3): un documento sensible que
+    // el usuario deja salir por la puerta con sus números tachados. No cambia
+    // su nivel. Sólo la escribe el usuario (I5).
+    ("released_to_ai", "la IA lo puede leer", "one", "user", None),
     // ── vencimientos (Fase 3.4) ──
     // La fecha en que deja de valer un documento, en ISO (`2026-11-15`), o
     // `nunca` si el usuario dice que no caduca. La infiere `obrain-expiry` a

@@ -158,7 +158,7 @@ fn el_ejecutable_en_modo_puerta_contesta_por_stdio_sin_ventana_y_sale_al_cerrar(
     assert_eq!(codigo, Some(0), "{r:?}");
     assert_eq!(r.len(), 4, "{r:?}");
     assert_eq!(r[0]["result"]["serverInfo"]["name"], "obrain");
-    assert_eq!(r[0]["result"]["serverInfo"]["version"], "1");
+    assert_eq!(r[0]["result"]["serverInfo"]["version"], "2");
     let nombres: Vec<&str> = r[1]["result"]["tools"]
         .as_array()
         .unwrap()

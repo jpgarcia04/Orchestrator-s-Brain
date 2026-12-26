@@ -56,6 +56,7 @@ pub mod seguridad;
 pub mod sin_leer;
 pub mod sky;
 pub mod vigilar;
+mod vitrina;
 
 use obrain_core::{EntityId, Method, NewAssertion, Sensitivity, Store, TimePoint, Value};
 /// El modelo, para quien lo carga y lo presta sin depender de `obrain-embed`.
@@ -262,6 +263,19 @@ pub struct FolderMarked {
 pub struct Glance {
     pub answer: Answer,
     pub lens: Lens,
+}
+
+/// Lo que la IA puede leer de un documento sensible en la cuarta posición de la
+/// puerta (ADR-0048).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SalidaIa {
+    /// Sólo está protegido por números: sale con ellos tachados.
+    PorNumeros,
+    /// Lo liberó el usuario.
+    Liberado,
+    /// No sale, y se puede liberar.
+    Reservado,
 }
 
 /// El sistema, abierto y listo para responder.
@@ -955,6 +969,8 @@ impl Brain {
             }
             if locked {
                 v.parts.clear();
+            } else if nivel == Sensitivity::Sensitive {
+                v.ai = self.ai_release(id)?;
             }
             // Un documento caduca una vez: se enseña **la fecha que manda** —la
             // tuya si la corregiste (I5)— y no también la inferencia corregida,
@@ -1197,6 +1213,45 @@ impl Brain {
         }
         if nueva != actual {
             puerta::poner_posicion(&self.store, nueva)?;
+        }
+        Ok(())
+    }
+
+    /// Qué puede leer la IA de este documento sensible (ADR-0048), para la
+    /// vista previa. `None` si no es sensible o no se le puede soltar nada.
+    pub fn ai_release(&self, id: &EntityId) -> Result<Option<SalidaIa>> {
+        let (_, at) = Self::now();
+        Ok(
+            match obrain_guard::soltable::suelto(&self.store, id, at)?.map(|s| s.porque) {
+                Some(obrain_guard::soltable::Porque::Numeros) => Some(SalidaIa::PorNumeros),
+                Some(obrain_guard::soltable::Porque::Liberado) => Some(SalidaIa::Liberado),
+                None if obrain_guard::soltable::liberable(&self.store, id, at)? => {
+                    Some(SalidaIa::Reservado)
+                }
+                None => None,
+            },
+        )
+    }
+
+    /// **«Dejar que la IA lo lea»** (ADR-0048, punto 3): un documento sensible
+    /// sale por la puerta con sus números tachados, sea cual sea la razón.
+    /// Nunca uno de bóveda. Con PIN pide la ventana desbloqueada para soltarlo
+    /// y también para volver a reservarlo, como toda corrección de algo
+    /// sensible.
+    pub fn release_to_ai(&mut self, id: &EntityId, si: bool) -> Result<()> {
+        self.authorize_document(id)?;
+        let (now, at) = Self::now();
+        if si && !obrain_guard::soltable::liberable(&self.store, id, at)? {
+            return Err(Error::CorreccionInvalida(
+                obrain_core::RELEASED_TO_AI.into(),
+            ));
+        }
+        obrain_guard::soltable::liberar(&self.store, id, si, now)?;
+        // Para que ya se encuentre por significado, sin esperar a la siguiente
+        // pasada. Si el modelo falla, se encuentra por palabras.
+        if let Some(e) = &self.embedder {
+            let (_, at) = Self::now();
+            let _ = vitrina::vectorizar(&self.store, e.as_ref(), at);
         }
         Ok(())
     }

@@ -73,6 +73,7 @@ CREATE INDEX IF NOT EXISTS idx_vectors_model  ON vectors(model_id, model_ver);
 
 pub fn migrate(conn: &Connection) -> Result<()> {
     conn.execute_batch(DDL)?;
+    conn.execute_batch(crate::tachados::DDL)?;
     Ok(())
 }
 
@@ -123,23 +124,7 @@ pub fn pending(conn: &Connection, allowed: &[EntityId], model: ModelId) -> Resul
 /// Guarda un vector. **Aquí** se comprueba que sea unitario, una vez, en vez
 /// de en cada comparación del kNN.
 pub fn insert(conn: &Connection, p: &Pending, model: ModelId, vec: &[f32]) -> Result<()> {
-    if vec.len() != model.dim {
-        return Err(Error::Model(format!(
-            "vector de {} dimensiones para un modelo de {}",
-            vec.len(),
-            model.dim
-        )));
-    }
-    let norm = vec.iter().map(|x| x * x).sum::<f32>().sqrt();
-    if !(0.99..=1.01).contains(&norm) {
-        return Err(Error::Model(format!(
-            "vector sin normalizar (norma {norm})"
-        )));
-    }
-    let mut blob = Vec::with_capacity(vec.len() * 4);
-    for x in vec {
-        blob.extend_from_slice(&x.to_le_bytes());
-    }
+    let blob = a_blob(vec, model)?;
     conn.execute(
         "INSERT OR REPLACE INTO vectors
              (chunk, entity, model_id, model_ver, dim, chunker, chunker_ver, vec)
@@ -158,7 +143,30 @@ pub fn insert(conn: &Connection, p: &Pending, model: ModelId, vec: &[f32]) -> Re
     Ok(())
 }
 
-fn decode(blob: &[u8], dim: usize) -> Result<Vec<f32>> {
+/// Un vector como se guarda, **comprobado**: de la dimensión del modelo y
+/// unitario.
+pub(crate) fn a_blob(vec: &[f32], model: ModelId) -> Result<Vec<u8>> {
+    if vec.len() != model.dim {
+        return Err(Error::Model(format!(
+            "vector de {} dimensiones para un modelo de {}",
+            vec.len(),
+            model.dim
+        )));
+    }
+    let norm = vec.iter().map(|x| x * x).sum::<f32>().sqrt();
+    if !(0.99..=1.01).contains(&norm) {
+        return Err(Error::Model(format!(
+            "vector sin normalizar (norma {norm})"
+        )));
+    }
+    let mut blob = Vec::with_capacity(vec.len() * 4);
+    for x in vec {
+        blob.extend_from_slice(&x.to_le_bytes());
+    }
+    Ok(blob)
+}
+
+pub(crate) fn decode(blob: &[u8], dim: usize) -> Result<Vec<f32>> {
     if blob.len() != dim * 4 {
         return Err(Error::Model(format!(
             "blob de {} bytes para {dim} dimensiones",

@@ -87,6 +87,11 @@ pub struct EntityView {
     ///
     /// [ADR-0025]: ../../../docs/adr/0025-lo-que-ya-no-esta.md
     pub trashed: Option<crate::EnPapelera>,
+    /// Qué puede leer la IA de él, si es sensible ([ADR-0048]). `None` en lo
+    /// normal, en la bóveda y con el PIN bloqueado.
+    ///
+    /// [ADR-0048]: ../../../docs/adr/0048-numeros-tachados-y-copia-sin-lo-reservado.md
+    pub ai: Option<crate::SalidaIa>,
     /// Las colecciones donde lo metiste (ADR-0031).
     pub collections: Vec<crate::Pertenece>,
 }
@@ -105,6 +110,8 @@ const PLUMBING: &[&str] = &[
     "vector_count",
     // La papelera se enseña aparte, como aviso y no como un hecho más.
     "missing_since",
+    // Lo que puede leer la IA, con su botón (ADR-0048).
+    obrain_core::RELEASED_TO_AI,
     "forgotten_at",
     // Las colecciones también, como chips junto a su carpeta (ADR-0031).
     "member_of",
@@ -231,6 +238,7 @@ pub fn view(store: &Store, id: &EntityId, at: TimePoint) -> Result<EntityView> {
         parts: crate::dentro::parts(store, id, at)?,
         observed,
         inferred,
+        ai: None,
         trashed: crate::papelera::of(store, id, at)?,
         collections: crate::colecciones::de(store, id, at)?,
         id: id.0.clone(),

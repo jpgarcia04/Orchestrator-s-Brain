@@ -139,6 +139,35 @@ fn sensitive_signal(text: &str) -> Option<(Signal, Range<usize>)> {
     None
 }
 
+/// **Todas** las reglas sensibles que dispara un texto, no sólo la primera.
+///
+/// [`scan`] da la señal que gana, y con ella no se puede decidir si un
+/// documento está protegido *sólo* por números: un IBAN delante esconde que
+/// además hay una zona MRZ (ADR-0048, «el log no dice por qué»).
+pub fn sensitive_rules(text: &str) -> Vec<&'static str> {
+    type Buscador = fn(&str) -> Option<Range<usize>>;
+    let reglas: [(&'static str, Buscador); 8] = [
+        ("contenido:iban", find_iban),
+        ("contenido:dni-o-nie", find_dni),
+        ("contenido:curp", find_curp),
+        ("contenido:zona-mrz", find_mrz),
+        ("contenido:rfc", find_rfc),
+        ("contenido:clabe", find_clabe),
+        ("contenido:seguridad-social", find_nss),
+        ("contenido:tarjeta-de-pago", find_card),
+    ];
+    reglas
+        .into_iter()
+        .filter(|(_, busca)| busca(text).is_some())
+        .map(|(regla, _)| regla)
+        .collect()
+}
+
+/// ¿Hay algo de bóveda en este texto?
+pub fn has_vault_signal(text: &str) -> bool {
+    vault_signal(text).is_some()
+}
+
 /// `-----BEGIN … PRIVATE KEY-----`: de la cabecera al final de su marcador.
 fn find_pem(text: &str) -> Option<Range<usize>> {
     let fin_marca = "PRIVATE KEY-----";
@@ -351,7 +380,7 @@ fn find_iban(text: &str) -> Option<Range<usize>> {
 
 /// Los cuatro primeros caracteres pasan al final, las letras valen 10..35, y
 /// el número entero módulo 97 tiene que dar 1.
-fn iban_mod97(s: &str) -> bool {
+pub(crate) fn iban_mod97(s: &str) -> bool {
     let mut rem: u32 = 0;
     for c in s[4..].bytes().chain(s[..4].bytes()) {
         rem = if c.is_ascii_digit() {
@@ -363,7 +392,7 @@ fn iban_mod97(s: &str) -> bool {
     rem == 1
 }
 
-const DNI_LETRAS: &[u8] = b"TRWAGMYFPDXBNJZSQVHLCKE";
+pub(crate) const DNI_LETRAS: &[u8] = b"TRWAGMYFPDXBNJZSQVHLCKE";
 
 /// DNI (`12345678Z`) y NIE (`X1234567L`), ambos con letra de control.
 fn find_dni(text: &str) -> Option<Range<usize>> {
@@ -451,35 +480,39 @@ fn find_curp(text: &str) -> Option<Range<usize>> {
         if b.get(i + 18).is_some_and(u8::is_ascii_alphanumeric) {
             continue;
         }
-        let c = &b[i..i + 18];
-        let forma = c[..4].iter().all(u8::is_ascii_uppercase)
-            && matches!(c[1], b'A' | b'E' | b'I' | b'O' | b'U' | b'X')
-            && c[4..10].iter().all(u8::is_ascii_digit)
-            && matches!(c[10], b'H' | b'M' | b'X')
-            && CURP_ESTADOS.iter().any(|e| e[..] == c[11..13])
-            && c[13..16].iter().all(|&x| es_consonante(x))
-            && c[16].is_ascii_alphanumeric()
-            && c[17].is_ascii_digit();
-        if !forma {
-            continue;
-        }
-        let num = |k: usize| ((c[k] - b'0') * 10 + (c[k + 1] - b'0')) as u32;
-        if !(1..=12).contains(&num(6)) || !(1..=31).contains(&num(8)) {
-            continue;
-        }
-        let Some(suma) = c[..17]
-            .iter()
-            .enumerate()
-            .map(|(k, &x)| curp_valor(x).map(|v| v * (18 - k as u32)))
-            .sum::<Option<u32>>()
-        else {
-            continue;
-        };
-        if (10 - suma % 10) % 10 == (c[17] - b'0') as u32 {
+        if curp_valida(&b[i..i + 18]) {
             return Some(i..i + 18);
         }
     }
     None
+}
+
+/// Los 18 caracteres de una CURP: forma, fecha posible, entidad y dígito.
+pub(crate) fn curp_valida(c: &[u8]) -> bool {
+    let forma = c.len() == 18
+        && c[..4].iter().all(u8::is_ascii_uppercase)
+        && matches!(c[1], b'A' | b'E' | b'I' | b'O' | b'U' | b'X')
+        && c[4..10].iter().all(u8::is_ascii_digit)
+        && matches!(c[10], b'H' | b'M' | b'X')
+        && CURP_ESTADOS.iter().any(|e| e[..] == c[11..13])
+        && c[13..16].iter().all(|&x| es_consonante(x))
+        && c[16].is_ascii_alphanumeric()
+        && c[17].is_ascii_digit();
+    if !forma || !fecha_posible(c) {
+        return false;
+    }
+    c[..17]
+        .iter()
+        .enumerate()
+        .map(|(k, &x)| curp_valor(x).map(|v| v * (18 - k as u32)))
+        .sum::<Option<u32>>()
+        .is_some_and(|suma| (10 - suma % 10) % 10 == (c[17] - b'0') as u32)
+}
+
+/// El mes y el día de `AAMMDD`, en las posiciones 4 a 9 de una CURP o un RFC.
+fn fecha_posible(c: &[u8]) -> bool {
+    let num = |k: usize| ((c[k] - b'0') * 10 + (c[k + 1] - b'0')) as u32;
+    (1..=12).contains(&num(6)) && (1..=31).contains(&num(8))
 }
 
 /// La **zona MRZ** de un pasaporte o de una tarjeta de identidad (la TIE, la
@@ -487,7 +520,7 @@ fn find_curp(text: &str) -> Option<Range<usize>> {
 /// si cuadran sus dos dígitos de control (nacimiento y caducidad, ICAO 9303).
 /// Si la hay, es un documento de identidad, se llame como se llame. El tramo
 /// es el del campo de la caducidad, lo mismo que marca el vencimiento.
-fn find_mrz(text: &str) -> Option<Range<usize>> {
+pub(crate) fn find_mrz(text: &str) -> Option<Range<usize>> {
     obrain_expiry::mrz::scan(text)
         .first()
         .map(|c| c.inicio..c.fin)
@@ -527,36 +560,36 @@ fn find_rfc(text: &str) -> Option<Range<usize>> {
         if b.get(i + 13).is_some_and(u8::is_ascii_alphanumeric) {
             continue;
         }
-        let c = &b[i..i + 13];
-        let forma = c[..4].iter().all(|&x| x.is_ascii_uppercase() || x == b'&')
-            && c[4..10].iter().all(u8::is_ascii_digit)
-            && c[10..12].iter().all(|&x| is_upper_alnum(x))
-            && (c[12].is_ascii_digit() || c[12] == b'A');
-        if !forma {
-            continue;
-        }
-        let num = |k: usize| ((c[k] - b'0') * 10 + (c[k + 1] - b'0')) as u32;
-        if !(1..=12).contains(&num(6)) || !(1..=31).contains(&num(8)) {
-            continue;
-        }
-        let Some(suma) = c[..12]
-            .iter()
-            .enumerate()
-            .map(|(k, &x)| rfc_valor(x).map(|v| v * (13 - k as u32)))
-            .sum::<Option<u32>>()
-        else {
-            continue;
-        };
-        let esperado = match 11 - suma % 11 {
-            11 => b'0',
-            10 => b'A',
-            d => b'0' + d as u8,
-        };
-        if c[12] == esperado {
+        if rfc_valido(&b[i..i + 13]) {
             return Some(i..i + 13);
         }
     }
     None
+}
+
+/// Los 13 caracteres del RFC de una persona: forma, fecha posible y dígito.
+pub(crate) fn rfc_valido(c: &[u8]) -> bool {
+    let forma = c.len() == 13
+        && c[..4].iter().all(|&x| x.is_ascii_uppercase() || x == b'&')
+        && c[4..10].iter().all(u8::is_ascii_digit)
+        && c[10..12].iter().all(|&x| is_upper_alnum(x))
+        && (c[12].is_ascii_digit() || c[12] == b'A');
+    if !forma || !fecha_posible(c) {
+        return false;
+    }
+    c[..12]
+        .iter()
+        .enumerate()
+        .map(|(k, &x)| rfc_valor(x).map(|v| v * (13 - k as u32)))
+        .sum::<Option<u32>>()
+        .is_some_and(|suma| {
+            c[12]
+                == match 11 - suma % 11 {
+                    11 => b'0',
+                    10 => b'A',
+                    d => b'0' + d as u8,
+                }
+        })
 }
 
 /// Cifras seguidas desde `i`, admitiendo un separador suelto entre grupos
@@ -638,14 +671,19 @@ fn find_clabe(text: &str) -> Option<Range<usize>> {
         if d.len() != 18 || !rotulo_antes(b, inicio, &[b"clabe"]) {
             return false;
         }
-        let suma: u32 = d
-            .bytes()
-            .take(17)
-            .enumerate()
-            .map(|(k, c)| ((c - b'0') as u32 * [3, 7, 1][k % 3]) % 10)
-            .sum();
-        (10 - suma % 10) % 10 == (d.as_bytes()[17] - b'0') as u32
+        clabe_valida(d)
     })
+}
+
+/// El dígito de control de 18 cifras de una CLABE.
+pub(crate) fn clabe_valida(d: &str) -> bool {
+    let suma: u32 = d
+        .bytes()
+        .take(17)
+        .enumerate()
+        .map(|(k, c)| ((c - b'0') as u32 * [3, 7, 1][k % 3]) % 10)
+        .sum();
+    d.len() == 18 && (10 - suma % 10) % 10 == (d.as_bytes()[17] - b'0') as u32
 }
 
 /// Los rótulos que acompañan a un número de la Seguridad Social, en España
@@ -667,7 +705,7 @@ const ROTULOS_NSS: &[&[u8]] = &[
 ///   10.000.000, provincia × 10.000.000 + número). Se escribe a menudo
 ///   `28/12345678/40`.
 /// - **México** (NSS del IMSS, 11 cifras): la última es de control por Luhn.
-fn find_nss(text: &str) -> Option<Range<usize>> {
+pub(crate) fn find_nss(text: &str) -> Option<Range<usize>> {
     let b = text.as_bytes();
     primer_numero(b, 12, true, |d, inicio| {
         let control = match d.len() {
@@ -740,7 +778,7 @@ fn find_card(text: &str) -> Option<Range<usize>> {
     None
 }
 
-fn emisor_conocido(d: &str) -> bool {
+pub(crate) fn emisor_conocido(d: &str) -> bool {
     let dos: u32 = d[..2].parse().unwrap_or(0);
     d.starts_with('4')                        // Visa
         || (51..=55).contains(&dos)           // Mastercard
@@ -750,7 +788,7 @@ fn emisor_conocido(d: &str) -> bool {
         || (dos == 62) // UnionPay
 }
 
-fn luhn(d: &str) -> bool {
+pub(crate) fn luhn(d: &str) -> bool {
     let suma: u32 = d
         .bytes()
         .rev()

@@ -312,16 +312,31 @@ pub fn search_eligible(
     within: Option<&HashSet<EntityId>>,
     elegibles: Elegibles,
 ) -> Result<Vec<Hit>> {
+    Ok(search_eligible_mode(store, raw_query, limit, at, within, elegibles)?.0)
+}
+
+/// [`search_eligible`], y si lo que devuelve es la **coincidencia parcial**: lo
+/// que se busca cuando nada tiene todas las palabras. Quien junta dos índices
+/// (el texto normal y el tachado, ADR-0048) lo necesita para no poner lo
+/// parcial de uno por delante de lo exacto del otro.
+pub fn search_eligible_mode(
+    store: &Store,
+    raw_query: &str,
+    limit: usize,
+    at: TimePoint,
+    within: Option<&HashSet<EntityId>>,
+    elegibles: Elegibles,
+) -> Result<(Vec<Hit>, bool)> {
     let Some(query) = prepare(raw_query) else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), false));
     };
     let exact = search_match(
         store, &query, raw_query, limit, at, within, elegibles, false,
     )?;
     if !exact.is_empty() || limit == 0 {
-        return Ok(exact);
+        return Ok((exact, false));
     }
-    match partial(raw_query) {
+    let hits = match partial(raw_query) {
         Some(query) => search_match(
             store,
             &query.match_query,
@@ -331,9 +346,10 @@ pub fn search_eligible(
             within,
             elegibles,
             true,
-        ),
-        None => Ok(exact),
-    }
+        )?,
+        None => exact,
+    };
+    Ok((hits, true))
 }
 
 #[allow(clippy::too_many_arguments)]

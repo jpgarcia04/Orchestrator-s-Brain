@@ -37,6 +37,8 @@
 pub mod content;
 pub mod gate;
 pub mod rules;
+pub mod soltable;
+pub mod tachado;
 
 use obrain_core::rusqlite::Connection;
 use obrain_core::{

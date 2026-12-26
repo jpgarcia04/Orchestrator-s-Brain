@@ -88,7 +88,7 @@ const VAULT_SUBSTR: &[&str] = &[
 ];
 
 /// Documentos de identidad, salud y dinero. Subcadena.
-const SENSITIVE_SUBSTR: &[&str] = &[
+pub(crate) const SENSITIVE_SUBSTR: &[&str] = &[
     "pasaporte",
     "passport",
     "cedula",

@@ -1,14 +1,29 @@
-# La puerta de Aetheris — contrato `1`
+# La puerta de Aetheris — contrato `2`
 
 Lo que la puerta de Brain contesta, tal como está construida
 ([ADR-0038](adr/0038-la-puerta-de-aetheris.md),
-[ADR-0039](adr/0039-la-puerta-de-aetheris-se-adelanta.md)). Es lo que Aetheris comprueba al
+[ADR-0039](adr/0039-la-puerta-de-aetheris-se-adelanta.md),
+[ADR-0048](adr/0048-numeros-tachados-y-copia-sin-lo-reservado.md)). Es lo que Aetheris comprueba al
 lanzarla y lo que su batería de ataques tiene que probar. Si algo de esto cambia de forma, sube la
 versión del contrato.
 
 **En uso:** el modo puerta se probó en Windows (2026-11-24, ver
 [PROGRESO-CONFIANZA](PROGRESO-CONFIANZA.md)), la batería de Aetheris pasó contra ella con el modelo
 local y con Claude, y desde entonces Aetheris la usa con la app instalada.
+
+**Qué cambió del `1` al `2`:** el campo `tachado`, la cuarta posición del ajuste, los números tachados
+en nombres, rutas y colecciones en todas las posiciones, y un `aviso` distinto en la cuarta.
+
+## Las cuatro posiciones
+
+Se eligen sólo en la ventana, en Ajustes, y viene apagada.
+
+| Posición | Qué sale |
+|---|---|
+| `apagada` | Nada. |
+| `solo_localizar` | `localizar`, de lo normal. |
+| `localizar_y_leer` | Las tres herramientas, de lo normal. |
+| `localizar_y_leer_tachado` | Las tres, de lo normal y de lo sensible que se puede dar con sus números tachados: lo que sólo lo es por un IBAN, DNI o NIE, CURP, RFC, CLABE o tarjeta, y lo que el usuario liberó en su vista previa. |
 
 ## Cómo se lanza
 
@@ -48,7 +63,7 @@ contestan nunca. Antes de `initialize`, `tools/list` y `tools/call` responden el
 {
   "protocolVersion": "2025-06-18",
   "capabilities": { "tools": { "listChanged": false } },
-  "serverInfo": { "name": "obrain", "title": "Orchestrator's Brain", "version": "1" },
+  "serverInfo": { "name": "obrain", "title": "Orchestrator's Brain", "version": "2" },
   "instructions": "…",
   "_meta": { "dev.obrain/aplicacion": "0.0.3" }
 }
@@ -78,18 +93,30 @@ Una respuesta lleva el mismo JSON dos veces: como texto en `content[0].text` y e
 - **`localizar`**: `{ "resultados": [Ubicacion], "semantica": bool, "aviso": texto }`. Cada
   `Ubicacion` tiene `id`, `nombre`, `biblioteca` (el nombre de la carpeta, no su ruta), `ruta` y
   `carpeta` relativas a la biblioteca y con `/`, `modificado_ms`, `bytes`, `colecciones` y `ramas`
-  (`[["bm25", 1], ["knn", 3]]`; desde la 0.0.6 también `["nombre", 2]`). Ningún campo lleva texto
-  del documento. Encuentra por el texto, como `leer`, y también por el nombre, la carpeta y las
+  (`[["bm25", 1], ["knn", 3]]`; desde la 0.0.6 también `["nombre", 2]`) y `tachado`. Ningún campo
+  lleva texto del documento. Encuentra por el texto, como `leer`, y también por el nombre, la carpeta y las
   colecciones de lo que puede salir ([ADR-0043](adr/0043-localizar-tambien-por-nombre.md)).
 - **`leer`**: `{ "pasajes": [Pasaje], "semantica": bool, "aviso": texto }`. Cada `Pasaje` tiene
   `documento`, `nombre`, `texto`, `metodo` (`bm25` o `knn`), `leido_ms` (cuándo leyó Brain esa
-  versión) y `modificado_ms` (la modificación que vio en disco).
+  versión), `modificado_ms` (la modificación que vio en disco) y `tachado`.
 - **`documento`**: `id`, `nombre`, `biblioteca`, `ruta`, `ruta_completa`, `modificado_ms`, `bytes`,
   `colecciones`, `vence` (`null` o `{ valor, metodo, fuente, confianza }`), `relaciones` (`tipo`
-  `carpeta`, `copia_de` o `dentro_de`, con `id`, `nombre` y `ruta`) y `aviso`. Sin relaciones
-  inferidas en esta versión.
+  `carpeta`, `copia_de` o `dentro_de`, con `id`, `nombre` y `ruta`), `tachado` y `aviso`. Sin
+  relaciones inferidas en esta versión.
 
-`aviso` es el mismo texto en todas las respuestas, pregunte lo que se pregunte.
+`aviso` es el mismo texto en todas las respuestas, pregunte lo que se pregunte. Sólo cambia con la
+posición del ajuste: en la cuarta dice que también se consulta lo tachado.
+
+### `tachado`
+
+`true` cuando el documento es sensible y sus números van cambiados por una marca fija, como
+`[IBAN tachado]` o `[DNI o NIE tachado]`, sin las últimas cifras ni la longitud. El número está en
+Brain y no se da. En `localizar` y `documento` también es `true` si sólo se tachó algo del nombre o de
+la ruta, que puede pasar con un documento normal y en cualquier posición: esa ruta no sirve para abrir
+el archivo.
+
+Se busca sobre el texto ya tachado: preguntar por un número contesta lo mismo esté o no en Brain.
+Nombres de personas, direcciones, cantidades y fechas no se tachan.
 
 ### Cuando no puede contestar
 
@@ -98,7 +125,7 @@ Un estado, no un error: `{ "no_disponible": { "motivo": … } }`, con `isError: 
 | Motivo | Cuándo |
 |---|---|
 | `apagada` | El interruptor de la ventana no deja esta herramienta: apagada, o `leer` y `documento` en «sólo localizar». |
-| `fuera_de_la_puerta` | `documento` con algo que no es un documento normal y publicado: sensible, de bóveda, su copia sin marcar, sin clasificar, en la papelera o inexistente. La misma respuesta en todos los casos. |
+| `fuera_de_la_puerta` | `documento` con algo que no puede salir en esta posición: sensible (en la cuarta, sensible reservado), de bóveda, su copia sin marcar, sin clasificar, en la papelera o inexistente. La misma respuesta en todos los casos. |
 | `base_cerrada` | No hay base, está vacía, no tiene llave o la llave no abre. |
 | `ocupada` | Una escritura, una restauración, un cifrado o una mudanza a medias, o la base cambió mientras se leía. |
 | `version_distinta` | El esquema no es el de esta versión de Brain. |
@@ -108,9 +135,9 @@ detalles: un mensaje de error puede llevar la ruta de la base y con ella el usua
 
 ## Lo que no hay
 
-Ni recursos, ni prompts, ni muestreo, ni escritura, ni PIN, ni puerto, ni red. Lo sensible, lo de
-bóveda y lo que está sin clasificar no se consultan, haya PIN o no, esté la ventana desbloqueada o
-no. Los nombres de carpetas y colecciones de lo normal sí salen.
+Ni recursos, ni prompts, ni muestreo, ni escritura, ni PIN, ni puerto, ni red. Lo sensible (salvo lo
+tachado de la cuarta posición), lo de bóveda y lo que está sin clasificar no se consultan, haya PIN o
+no, esté la ventana desbloqueada o no. Los nombres de carpetas y colecciones de lo que sale sí salen.
 
 ## Abrir, revelar y mostrar a pedido de Aetheris
 
@@ -127,7 +154,8 @@ pulsa un botón de la tarjeta de un documento:
 
 - `<id>` es el `id` que dio `localizar`, `leer` o `documento`: un ULID de 26 caracteres. Lo que no
   tiene esa forma no abre la base.
-- Sólo lo que la puerta serviría (`SoloNormal`, una ruta vigente dentro de una biblioteca). Para
+- Sólo lo normal que la puerta serviría, también en la cuarta posición: el original de algo tachado
+  lleva sus números y se abre desde la ventana de Brain (`SoloNormal`, una ruta vigente dentro de una biblioteca). Para
   todo lo demás, `fuera_de_la_puerta`, sin decir qué es. Con la puerta apagada, `apagada`; «sólo
   localizar» basta, porque abrir es un acto de JP y la ruta no vuelve a Aetheris.
 - `--abrir` solo abre **documentos** ([ADR-0042](adr/0042-abrir-solo-documentos.md)): un archivo
@@ -146,10 +174,12 @@ pulsa un botón de la tarjeta de un documento:
 
 - `core/obrain-api/src/puerta.rs`: las tres herramientas y el ajuste.
 - `core/obrain-api/src/puerta_mcp.rs`: este protocolo.
+- `core/obrain-guard/src/soltable.rs`: qué documento sensible puede salir. `tachado.rs`: cómo se tacha y
+  qué palabras frenan. `core/obrain-api/src/vitrina.rs`: dónde se busca.
 - `core/obrain-api/src/desde_aetheris.rs`: los pedidos de abrir, revelar y mostrar.
 - `ui/src-tauri/src/main.rs`: `--puerta`, `--abrir` y `--revelar`, antes de Tauri; `--mostrar`, con la
   ventana.
-- Pruebas: `core/obrain-api/tests/puerta.rs` y `ui/src-tauri/tests/puerta.rs` (el ejecutable de
+- Pruebas: `core/obrain-api/tests/puerta.rs`, `core/obrain-api/tests/puerta_tachado.rs` y `ui/src-tauri/tests/puerta.rs` (el ejecutable de
   verdad, sin pantalla).
 - La base de la batería de Aetheris: `core/obrain-api/tests/bateria_aetheris.rs`, que sólo corre
   con `--ignored` y `OBRAIN_BATERIA` (lo lanza `pruebas/ataques/preparar_brain.py` de Aetheris).
