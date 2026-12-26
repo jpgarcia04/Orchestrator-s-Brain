@@ -65,12 +65,14 @@ contestan nunca. Antes de `initialize`, `tools/list` y `tools/call` responden el
   "capabilities": { "tools": { "listChanged": false } },
   "serverInfo": { "name": "obrain", "title": "Orchestrator's Brain", "version": "2" },
   "instructions": "…",
-  "_meta": { "dev.obrain/aplicacion": "0.0.3" }
+  "_meta": { "dev.obrain/aplicacion": "0.0.3", "dev.obrain/posicion": "localizar_y_leer" }
 }
 ```
 
-`serverInfo.version` es la versión de este contrato. La de la aplicación va aparte, en `_meta`, y
-sólo informa. La versión de MCP es la que pidió el cliente, si es `2025-06-18`, `2025-03-26` o
+`serverInfo.version` es la versión de este contrato, la misma en las cuatro posiciones. La de la
+aplicación va aparte, en `_meta`, y sólo informa. `dev.obrain/posicion` es la posición del ajuste en
+ese momento, o `null` si la base no se pudo leer: Aetheris sólo le da a Claude `leer` y `documento` si es
+`localizar_y_leer_tachado` (su decisión 0022). Cada llamada vuelve a mirar el ajuste. La versión de MCP es la que pidió el cliente, si es `2025-06-18`, `2025-03-26` o
 `2024-11-05`; si no, `2025-06-18`.
 
 ### `tools/list`

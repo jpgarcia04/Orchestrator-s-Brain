@@ -20,6 +20,8 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
   Aetheris los documentos protegidos sólo por un número, con el número tachado, y una copia sin lo
   reservado para un servidor en casa. Construidos los puntos 1 a 5 (la cuarta posición de la puerta,
   «dejar que la IA lo lea» y el contrato `2`). Sin publicar.
+- 2026-12-26: al presentarse, la puerta dice en qué posición está, para que Claude lea sólo si JP eligió
+  la cuarta. Sin publicar.
 - 2026-12-08: #45, el texto también protege un documento por RFC, CLABE y número de la Seguridad
   Social ([ADR-0047](adr/0047-rfc-clabe-y-seguridad-social.md)). Sin publicar.
 - 2026-12-08: #44, esconder algo dentro de una carpeta no hace falta: ya lo hace «Marcar como

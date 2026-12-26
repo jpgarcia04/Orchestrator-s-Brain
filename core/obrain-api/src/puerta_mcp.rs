@@ -141,7 +141,7 @@ impl Puerta {
         Some(match metodo {
             "initialize" => {
                 self.iniciada = true;
-                exito(id, inicio(&params))
+                exito(id, inicio(&params, posicion(&self.db)))
             }
             "ping" => exito(id, json!({})),
             "tools/list" if self.iniciada => exito(id, json!({ "tools": herramientas() })),
@@ -332,9 +332,25 @@ fn error(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
+/// La posición del ajuste al presentarse, o nada si la base no se pudo leer.
+/// La versión del contrato dice qué forma tienen las respuestas, no qué dejó
+/// salir el usuario; Aetheris necesita lo segundo para decidir si un modelo de
+/// fuera puede leer. Es sólo un aviso: cada llamada vuelve a mirar el ajuste.
+fn posicion(db: &Path) -> Option<puerta::Posicion> {
+    let lectura = crate::lectura::abrir_para_leer(db).ok()?;
+    let mut fuera = None;
+    lectura
+        .leer(|s| {
+            fuera = puerta::posicion(s).ok();
+            Ok(())
+        })
+        .ok()?;
+    fuera
+}
+
 /// La respuesta a `initialize`: la versión de MCP que pidió el cliente si la
 /// entiende, si no la más nueva que entiende.
-fn inicio(params: &Value) -> Value {
+fn inicio(params: &Value, posicion: Option<puerta::Posicion>) -> Value {
     let pedida = params.get("protocolVersion").and_then(Value::as_str);
     let version = PROTOCOLOS
         .iter()
@@ -352,7 +368,10 @@ fn inicio(params: &Value) -> Value {
             permite, de documentos sensibles con sus números tachados (tachado: true): el número \
             está en Brain y no se da. Lo demás sensible, lo de bóveda y lo sin clasificar no se \
             consultan.",
-        "_meta": { "dev.obrain/aplicacion": env!("CARGO_PKG_VERSION") },
+        "_meta": {
+            "dev.obrain/aplicacion": env!("CARGO_PKG_VERSION"),
+            "dev.obrain/posicion": posicion.map(puerta::Posicion::as_str),
+        },
     })
 }
 
@@ -585,6 +604,8 @@ mod tests {
         assert_eq!(r["result"]["serverInfo"]["name"], "obrain");
         assert_eq!(r["result"]["serverInfo"]["version"], "2");
         assert_eq!(r["result"]["protocolVersion"], "2025-03-26");
+        // Sin base que leer no se inventa una posición.
+        assert_eq!(r["result"]["_meta"]["dev.obrain/posicion"], Value::Null);
         assert_eq!(
             r["result"]["capabilities"],
             json!({ "tools": { "listChanged": false } })

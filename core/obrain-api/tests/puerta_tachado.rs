@@ -447,6 +447,34 @@ fn las_otras_posiciones_no_sueltan_nada_sensible() {
     assert_eq!(abrir, Err(NoSale::FueraDeLaPuerta));
 }
 
+/// Al presentarse, la puerta dice en qué posición está: de eso depende que
+/// Aetheris deje leer a un modelo de fuera, y la versión del contrato es la
+/// misma en todas.
+#[test]
+fn initialize_dice_la_posicion_del_ajuste() {
+    use obrain_api::puerta_mcp::Puerta;
+    let p = Prueba::nueva("inicio");
+    p.archivo("Casa/nota.txt", "Nota normal sobre el burofax.");
+    let mut brain = p.indexar(None);
+    let mut puerta = Puerta::con_modelo(p.db(), Box::new(|| None));
+    let pedir = br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
+    for pos in [
+        Posicion::Apagada,
+        Posicion::SoloLocalizar,
+        Posicion::LocalizarYLeer,
+        Posicion::LocalizarYLeerTachado,
+    ] {
+        brain.set_gate_position(pos).unwrap();
+        let r = puerta.atender(pedir).unwrap();
+        assert_eq!(
+            r["result"]["_meta"]["dev.obrain/posicion"],
+            pos.as_str(),
+            "{pos:?}"
+        );
+        assert_eq!(r["result"]["serverInfo"]["version"], "2");
+    }
+}
+
 /// Abrir más, con PIN, pide la ventana desbloqueada; también esta posición.
 #[test]
 fn la_cuarta_posicion_pide_el_pin_y_viene_apagada() {

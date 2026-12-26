@@ -90,6 +90,9 @@ para la bóveda. Es distinto de bajarlo a normal, que además enseñaría los n�
   nombres, direcciones y cantidades salen.
 - El contrato sube a la versión `2`: cada documento y cada pasaje dice si viene `tachado`, para que
   Aetheris pueda contestar «ese número está en Brain» en vez de «no aparece».
+- Al presentarse, la puerta dice **en qué posición está**. La versión `2` es la misma en las cuatro, así
+  que con ella sola Aetheris no sabría si el usuario encendió esto, y Claude leería lo normal nada más
+  actualizar la app. Claude lee sólo con la cuarta, y el texto del ajuste lo dice.
 - **Lo demás del 0038 sigue igual**: sólo lectura, ningún recuento de lo protegido, la misma respuesta para
   lo reservado y lo inexistente, ni el PIN ni la ventana cambian nada.
 
