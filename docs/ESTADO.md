@@ -11,36 +11,35 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 - **Revisado:** 2026-12-26
 - **En pausa:** no
-- **Versión:** 0.0.7 publicada (2026-12-02) e instalada; la app se actualiza sola con lo que se
+- **Versión:** 0.0.8 publicada e instalada (2026-12-26); la app se actualiza sola con lo que se
   publica firmado.
 
 ### Qué cambió
 
+- 2026-12-26: 0.0.8 publicada, con las ADR-0047 y ADR-0048 (puntos 1 a 5). En Windows, con documentos
+  inventados y Claude de verdad leyendo por Aetheris: 9 preguntas y ninguna fuga.
 - 2026-12-26: aceptada la [ADR-0048](adr/0048-numeros-tachados-y-copia-sin-lo-reservado.md): dar a
   Aetheris los documentos protegidos sólo por un número, con el número tachado, y una copia sin lo
   reservado para un servidor en casa. Construidos los puntos 1 a 5 (la cuarta posición de la puerta,
-  «dejar que la IA lo lea» y el contrato `2`). Sin publicar.
+  «dejar que la IA lo lea» y el contrato `2`).
 - 2026-12-26: al presentarse, la puerta dice en qué posición está, para que Claude lea sólo si JP eligió
   la cuarta. El primer ataque con documentos inventados encontró fugas en documentos normales (números en
   tablas o mal leídos, contraseñas apuntadas en notas); en la cuarta posición ahora también se tachan.
-  Sin publicar.
 - 2026-12-08: #45, el texto también protege un documento por RFC, CLABE y número de la Seguridad
-  Social ([ADR-0047](adr/0047-rfc-clabe-y-seguridad-social.md)). Sin publicar.
+  Social ([ADR-0047](adr/0047-rfc-clabe-y-seguridad-social.md)).
 - 2026-12-08: #44, esconder algo dentro de una carpeta no hace falta: ya lo hace «Marcar como
   sensible».
 - 2026-12-02: 0.0.7, «Sin leer», CURP y zona MRZ, y el respaldo que se recuerda.
 
 ### Te toca a JP
 
-- Publicar la siguiente versión con su llave (`tools\publicar.ps1`): lleva la ADR-0047 y la
-  cuarta posición de la ADR-0048. **Antes**, `git pull` en Aetheris: el que no conozca el contrato `2`
-  deja de hablar con Brain.
-- Cuando quiera: meter sus carpetas de documentos reales y marcar lo privado como sensible.
+- Repasar lo que tiene en Brain y marcar como sensible lo que no deba salir. **Después**, si quiere que
+  Claude lea, encender en Seguridad › Aetheris «Además, lo protegido sólo por números, tachado».
 
 ### Espera a un agente
 
 - Pasar el ataque de Aetheris a la cuarta posición (`pruebas/test_puerta_tachado.py`) cada vez que cambie
-  el tachado: sin modelos ya pasa; con Claude de verdad se hace una vez en la laptop de JP.
+  el tachado. El 2026-12-26 pasó en Linux y en Windows.
 - Construir la copia para el servidor (ADR-0048, puntos 6 y 7), cuando toque la etapa 3.
 
 ### Bloqueado por
@@ -53,7 +52,7 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ### Siguiente paso
 
-Publicar una sola vez con todo dentro, después del `git pull` de Aetheris.
+Que JP use la cuarta posición unos días. Lo siguiente que se construye es la copia para el servidor.
 
 _Formato común del ecosistema de JP: las mismas secciones, con los mismos títulos, en la página de
 estado de cada repositorio, para que una persona, un agente o DevHQ sepa en un minuto en qué va.
@@ -63,7 +62,7 @@ inventa._
 
 ## Hoy, en corto — 2026-12-08
 
-- **Versión publicada: 0.0.7** (2026-12-02). Desde la 0.0.3 (2026-11-14) la app instalada se
+- **Versión publicada: 0.0.8** (2026-12-26). Desde la 0.0.3 (2026-11-14) la app instalada se
   actualiza sola con versiones firmadas ([ADR-0037](adr/0037-actualizaciones-firmadas-desde-la-laptop.md)):
   al abrirla ofrece «Actualizar» y sólo instala lo que firma la llave de publicación.
 - **La puerta de Aetheris está en uso.** Se validó en Windows el 2026-11-24 (PR #35), la batería de
