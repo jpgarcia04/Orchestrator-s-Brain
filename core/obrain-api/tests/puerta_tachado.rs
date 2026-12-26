@@ -447,6 +447,82 @@ fn las_otras_posiciones_no_sueltan_nada_sensible() {
     assert_eq!(abrir, Err(NoSale::FueraDeLaPuerta));
 }
 
+/// Al presentarse, la puerta dice en qué posición está: de eso depende que
+/// Aetheris deje leer a un modelo de fuera, y la versión del contrato es la
+/// misma en todas.
+#[test]
+fn initialize_dice_la_posicion_del_ajuste() {
+    use obrain_api::puerta_mcp::Puerta;
+    let p = Prueba::nueva("inicio");
+    p.archivo("Casa/nota.txt", "Nota normal sobre el burofax.");
+    let mut brain = p.indexar(None);
+    let mut puerta = Puerta::con_modelo(p.db(), Box::new(|| None));
+    let pedir = br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
+    for pos in [
+        Posicion::Apagada,
+        Posicion::SoloLocalizar,
+        Posicion::LocalizarYLeer,
+        Posicion::LocalizarYLeerTachado,
+    ] {
+        brain.set_gate_position(pos).unwrap();
+        let r = puerta.atender(pedir).unwrap();
+        assert_eq!(
+            r["result"]["_meta"]["dev.obrain/posicion"],
+            pos.as_str(),
+            "{pos:?}"
+        );
+        assert_eq!(r["result"]["serverInfo"]["version"], "2");
+    }
+}
+
+/// Lo normal también pasa por el tachón en la cuarta: un número mal leído o una
+/// contraseña apuntada a mano caben en un documento normal. En las otras, el
+/// texto es el de siempre.
+#[test]
+fn lo_normal_tambien_se_tacha_en_la_cuarta() {
+    let p = Prueba::nueva("normal");
+    let mal_leido = "ES91 2100 0418 4502 0005 1339";
+    p.archivo(
+        "Casa/reforma.txt",
+        &format!("Presupuesto del burofax. Pagar al albañil en {mal_leido} en mayo."),
+    );
+    p.archivo(
+        "Casa/router.txt",
+        "Router del burofax.\nContraseña: Zarzamora-771\n",
+    );
+    p.archivo(
+        "Casa/apuntes.txt",
+        "Informe de urgencias. Llegó un burofax.\nJuicio clínico: vértigo posicional.",
+    );
+    let mut brain = p.indexar(None);
+    for r in ["Casa/reforma.txt", "Casa/router.txt", "Casa/apuntes.txt"] {
+        let e = id(brain.store(), &p, r);
+        assert_eq!(
+            brain.store().sensitivity(&e).unwrap(),
+            obrain_core::Sensitivity::Normal,
+            "{r}"
+        );
+    }
+    let textos = |p: &Prueba| {
+        let r = por_la_puerta(p, |s| puerta::leer(s, None, "burofax", 10, ahora())).unwrap();
+        r.pasajes
+    };
+    let v = textos(&p);
+    assert_eq!(v.len(), 2, "{v:?}");
+    assert!(v.iter().all(|x| x.tachado), "{v:?}");
+    let todo: String = v.iter().map(|x| x.texto.as_str()).collect();
+    assert!(todo.contains("[IBAN tachado] en mayo"), "{todo}");
+    assert!(todo.contains("[contraseña tachada]"), "{todo}");
+    for no in ["2100", "1339", "Zarzamora", "vértigo"] {
+        assert!(!todo.contains(no), "{no}: {todo}");
+    }
+
+    brain.set_gate_position(Posicion::LocalizarYLeer).unwrap();
+    let v = textos(&p);
+    assert_eq!(v.len(), 3);
+    assert!(v.iter().any(|x| x.texto.contains(mal_leido) && !x.tachado));
+}
+
 /// Abrir más, con PIN, pide la ventana desbloqueada; también esta posición.
 #[test]
 fn la_cuarta_posicion_pide_el_pin_y_viene_apagada() {

@@ -40,7 +40,8 @@
       valor: "localizar_y_leer_tachado",
       titulo: "Además, lo protegido sólo por números, tachado",
       texto:
-        "También los documentos sensibles que sólo lo son por un número (IBAN, DNI o NIE, CURP, RFC, CLABE o " +
+        "Con ésta, Aetheris le puede pasar a Claude lo que lea aquí, también lo normal: ese texto sale de tu " +
+        "equipo. Y además salen los documentos sensibles que sólo lo son por un número (IBAN, DNI o NIE, CURP, RFC, CLABE o " +
         "tarjeta), como un contrato, y los que tú sueltes uno a uno. Esos números salen tachados. Los nombres, " +
         "las direcciones, las cantidades y las fechas salen tal cual. Lo que parece de salud, una nómina, un " +
         "extracto de banco o un documento de identidad se queda, pero no lo atrapa todo: marca como sensible " +

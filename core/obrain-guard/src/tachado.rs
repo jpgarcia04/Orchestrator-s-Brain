@@ -32,6 +32,7 @@ const CUENTA: &str = "[cuenta tachada]";
 const PASAPORTE: &str = "[pasaporte tachado]";
 const SOCIAL: &str = "[Seguridad Social tachada]";
 const MRZ: &str = "[zona de pasaporte tachada]";
+const CLAVE: &str = "[contraseña tachada]";
 const NUMERO: &str = "[número tachado]";
 
 /// Cuánto mide el IBAN de cada país. Sin la longitud, un IBAN seguido de una
@@ -90,6 +91,10 @@ struct Car {
     minuscula: bool,
     /// Puede ir entre dos grupos de un mismo número.
     sep: bool,
+    /// Sólo dentro de los que llevan bastante control para no confundirlos con
+    /// otra cosa: la raya de una tabla y las marcas de Markdown.
+    raya: bool,
+    blanco: bool,
 }
 
 fn caracteres(texto: &str) -> Vec<Car> {
@@ -111,6 +116,8 @@ fn caracteres(texto: &str) -> Vec<Car> {
                 },
                 palabra: ch.is_alphanumeric(),
                 minuscula: ch.is_lowercase(),
+                blanco: ch.is_whitespace(),
+                raya: matches!(ch, '|' | '_' | '`' | '*' | '/' | '\''),
                 sep: ch.is_whitespace()
                     || matches!(
                         ch,
@@ -134,6 +141,11 @@ const HUECO: usize = 4;
 /// `n` letras o cifras desde `i`, saltando separadores, y el índice siguiente
 /// al último. `None` si se cruza otra cosa.
 fn tomar(cs: &[Car], i: usize, n: usize) -> Option<(Vec<u8>, usize)> {
+    tomar_entre(cs, i, n, false)
+}
+
+/// [`tomar`], y con `rayas` también a través de las de una tabla o Markdown.
+fn tomar_entre(cs: &[Car], i: usize, n: usize, rayas: bool) -> Option<(Vec<u8>, usize)> {
     let mut out = Vec::with_capacity(n);
     let mut k = i;
     let mut hueco = 0;
@@ -142,7 +154,7 @@ fn tomar(cs: &[Car], i: usize, n: usize) -> Option<(Vec<u8>, usize)> {
         if car.c != 0 {
             out.push(car.c);
             hueco = 0;
-        } else if car.sep && hueco < HUECO && !out.is_empty() {
+        } else if (car.sep || (rayas && car.raya)) && hueco < HUECO && !out.is_empty() {
             hueco += 1;
         } else {
             return None;
@@ -162,17 +174,34 @@ fn palabra_en(cs: &[Car], k: usize) -> bool {
 
 fn iban(cs: &[Car], i: usize) -> Option<usize> {
     // Esto corre en cada letra del texto: lo barato primero.
-    let cabeza = [cs[i].c, cs.get(i + 1)?.c];
-    let sigue = cs.get(i + 2)?;
-    if !(sigue.c.is_ascii_digit() || sigue.sep) {
+    let segunda = cs.get(i + 1)?;
+    let cabeza = if segunda.c != 0 {
+        let sigue = cs.get(i + 2)?;
+        if !(sigue.c.is_ascii_digit() || sigue.sep || sigue.raya) {
+            return None;
+        }
+        [cs[i].c, segunda.c]
+    } else if segunda.sep {
+        // Letra a letra, a veces con caracteres que no se ven.
+        let (v, _) = tomar(cs, i, 4)?;
+        if !(v[2].is_ascii_digit() && v[3].is_ascii_digit()) {
+            return None;
+        }
+        [v[0], v[1]]
+    } else {
         return None;
-    }
+    };
     let largo = IBAN_LARGO
         .iter()
         .find(|(p, _)| p.as_bytes() == &cabeza[..])
         .map(|(_, l)| *l)?;
-    let (v, fin) = tomar(cs, i, largo)?;
+    let (v, fin) = tomar_entre(cs, i, largo, true)?;
     let s = std::str::from_utf8(&v).ok()?;
+    // Con todo el cuerpo en cifras y el largo de su país no es otra cosa: se
+    // tacha aunque un dígito esté mal leído y el módulo no cuadre.
+    if v[2..].iter().all(u8::is_ascii_digit) {
+        return Some(fin);
+    }
     // Diez cifras o más en el cuerpo: «de 25 de octubre…» también son dos
     // letras y dos cifras, y el módulo 97 acierta por casualidad.
     (v[2..4].iter().all(u8::is_ascii_digit)
@@ -207,7 +236,7 @@ fn dni(cs: &[Car], i: usize) -> Option<usize> {
     }
     // Una letra suelta detrás de un espacio y en minúscula es una palabra («y»),
     // no la letra de un DNI.
-    if cs[fin - 1].minuscula && fin >= 2 && cs[fin - 2].c == 0 {
+    if cs[fin - 1].minuscula && fin >= 2 && cs[fin - 2].blanco {
         return None;
     }
     let n = cifras
@@ -399,6 +428,239 @@ fn con_rotulo(texto: &str, out: &mut Vec<Hallazgo>) {
     }
 }
 
+/// Rótulos de lo que abre algo. Plegados, sin acentos.
+const CLAVES: &[&str] = &[
+    "contrasena",
+    "contrasenas",
+    "contrasenia",
+    "password",
+    "passwords",
+    "passwd",
+    "passphrase",
+    "passcode",
+    "pass",
+    "pwd",
+    "pw",
+    "clave",
+    "claves",
+    "pin",
+    "puk",
+    "cvv",
+    "cvc",
+    "token",
+    "api key",
+    "apikey",
+    "secret",
+    "secreto",
+    "codigo de seguridad",
+    "codigo de acceso",
+    "codigo de la alarma",
+    "combinacion",
+    "codigo de recuperacion",
+    "codigos de recuperacion",
+    "frase de recuperacion",
+    "frase semilla",
+    "seed phrase",
+];
+
+/// Lo más largo que puede haber entre un rótulo y sus dos puntos («contraseña
+/// del wifi de casa:»), en bytes.
+const HASTA_DOS_PUNTOS: usize = 48;
+
+/// Las contraseñas y claves que un texto **anuncia** con su rótulo. `content`
+/// lleva a la bóveda las que tienen forma propia (una clave de API, una variable
+/// de entorno); una escrita a mano en una nota no la tiene, y el documento puede
+/// ser normal. Una contraseña sin nada al lado que lo diga no se ve.
+fn claves(texto: &str, out: &mut Vec<Hallazgo>) {
+    let lineas: Vec<Range<usize>> = texto
+        .split_inclusive('\n')
+        .scan(0, |ini, l| {
+            let r = *ini..*ini + l.trim_end().len();
+            *ini += l.len();
+            Some(r)
+        })
+        .collect();
+    for (n, linea) in lineas.iter().enumerate() {
+        let l = &texto[linea.clone()];
+        let rotulos = rotulos_de_clave(l);
+        if rotulos.is_empty() {
+            continue;
+        }
+        let siguiente = lineas[n + 1..].iter().find(|r| !r.is_empty()).cloned();
+        columnas(texto, &lineas[n..], &rotulos, out);
+        for r in rotulos {
+            let resto = linea.start + r.end..linea.end;
+            if let Some(v) = valor(texto, resto, siguiente.clone()) {
+                let v = recortado(texto, v);
+                if texto[v.clone()].contains(char::is_alphanumeric)
+                    && !ya_tachado(&texto[v.clone()])
+                {
+                    out.push(Hallazgo {
+                        tramo: v,
+                        marca: CLAVE,
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// Dónde está, dentro de una línea, cada rótulo de [`CLAVES`].
+fn rotulos_de_clave(linea: &str) -> Vec<Range<usize>> {
+    let mut palabras: Vec<(Range<usize>, String)> = Vec::new();
+    let mut ini = None;
+    for (i, ch) in linea.char_indices().chain([(linea.len(), ' ')]) {
+        match (ini, ch.is_alphanumeric()) {
+            (None, true) => ini = Some(i),
+            (Some(a), false) => {
+                palabras.push((a..i, fold(&linea[a..i])));
+                ini = None;
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for i in 0..palabras.len() {
+        // La «contraseña» de una marca ya puesta no anuncia nada.
+        if linea[..palabras[i].0.start].ends_with('[') {
+            continue;
+        }
+        for rotulo in CLAVES {
+            let largo = rotulo.split(' ').count();
+            if rotulo
+                .split(' ')
+                .enumerate()
+                .all(|(k, p)| palabras.get(i + k).is_some_and(|(_, w)| w == p))
+            {
+                out.push(palabras[i].0.start..palabras[i + largo - 1].0.end);
+            }
+        }
+    }
+    out
+}
+
+/// Lo que un rótulo anuncia: tras sus dos puntos, su igual o su raya; tras «es»;
+/// pegado a él si lleva cifras; o en la línea siguiente.
+fn valor(
+    texto: &str,
+    resto: Range<usize>,
+    siguiente: Option<Range<usize>>,
+) -> Option<Range<usize>> {
+    let r = &texto[resto.clone()];
+    let corte = r
+        .char_indices()
+        .find(|(_, c)| matches!(c, ':' | '：' | '=' | '|' | '\t' | '→' | '»'))
+        .filter(|(i, _)| *i <= HASTA_DOS_PUNTOS);
+    if let Some((i, c)) = corte {
+        let desde = resto.start + i + c.len_utf8();
+        let valor = &texto[desde..resto.end];
+        if valor.contains(char::is_alphanumeric) {
+            // En una tabla, su celda; si no, hasta que acabe la frase.
+            let fin = match c {
+                '|' | '\t' => valor.find(c),
+                _ => [". ", ", ", "; "]
+                    .iter()
+                    .filter_map(|p| valor.find(p))
+                    .min(),
+            };
+            return Some(desde..fin.map_or(resto.end, |f| desde + f));
+        }
+        return matches!(c, ':' | '：').then_some(siguiente).flatten();
+    }
+    let parece = |w: &str| {
+        w.chars().count() >= 4
+            && w.contains(|c: char| c.is_ascii_digit())
+            && !w.chars().all(|c| matches!(c, '[' | ']'))
+    };
+    let palabra = |w: &str| {
+        let ini = w.as_ptr() as usize - texto.as_ptr() as usize;
+        ini..ini + w.len()
+    };
+    let mut palabras = r.split_whitespace();
+    let primera = palabras.next();
+    match primera {
+        // El rótulo solo en su línea, y debajo una palabra con cifras.
+        None => siguiente.filter(|s| {
+            !texto[s.clone()].contains(char::is_whitespace) && parece(&texto[s.clone()])
+        }),
+        Some(w) if parece(w) => Some(palabra(w)),
+        Some(w) if matches!(w, "-" | "–" | "—") => Some(palabra(w).end..resto.end),
+        Some(_) => {
+            let mut w = r.split_whitespace().take(8);
+            w.find(|w| fold(w) == "es" || fold(w) == "is")?;
+            let v = w.next()?;
+            let raro = v.trim_end_matches(['.', ',', ';']);
+            (parece(raro)
+                || (raro.chars().skip(1).any(char::is_uppercase))
+                || raro
+                    .trim_matches(['"', '\'', '«', '»', '“', '”'])
+                    .contains(['-', '_', '!', '#', '$', '@']))
+            .then(|| palabra(v))
+        }
+    }
+}
+
+/// Una tabla con un rótulo en su cabecera: la columna entera, mientras las
+/// líneas de debajo tengan las mismas celdas.
+fn columnas(
+    texto: &str,
+    lineas: &[Range<usize>],
+    rotulos: &[Range<usize>],
+    out: &mut Vec<Hallazgo>,
+) {
+    let cabecera = &texto[lineas[0].clone()];
+    for sep in ['|', '\t', ';', ','] {
+        let celdas = cabecera.matches(sep).count();
+        if celdas == 0 {
+            continue;
+        }
+        // La cabecera de una tabla es una fila de nombres, no una frase.
+        if cabecera.contains([':', '=']) {
+            return;
+        }
+        for r in rotulos {
+            let columna = cabecera[..r.start].matches(sep).count();
+            for l in &lineas[1..] {
+                let fila = &texto[l.clone()];
+                if fila.matches(sep).count() != celdas {
+                    break;
+                }
+                let antes: usize = fila
+                    .split(sep)
+                    .take(columna)
+                    .map(|c| c.len() + sep.len_utf8())
+                    .sum();
+                let celda = fila.split(sep).nth(columna).unwrap_or_default();
+                let v = recortado(texto, l.start + antes..l.start + antes + celda.len());
+                if texto[v.clone()].contains(char::is_alphanumeric)
+                    && !ya_tachado(&texto[v.clone()])
+                {
+                    out.push(Hallazgo {
+                        tramo: v,
+                        marca: CLAVE,
+                    });
+                }
+            }
+        }
+        return;
+    }
+}
+
+/// `r` sin los blancos de los lados.
+fn recortado(texto: &str, r: Range<usize>) -> Range<usize> {
+    let s = &texto[r.clone()];
+    let ini = r.start + s.len() - s.trim_start().len();
+    ini..ini + s.trim().len()
+}
+
+/// Una marca de las de aquí, para no tachar lo tachado.
+fn ya_tachado(valor: &str) -> bool {
+    valor.starts_with('[')
+        && valor
+            .split_once(']')
+            .is_some_and(|(m, _)| m.ends_with(" tachado") || m.ends_with(" tachada"))
+}
+
 /// Las zonas MRZ: llevan juntos el número, el nombre y la fecha de nacimiento.
 /// Se tacha la palabra que trae la fecha que cuadra, toda la que use sus flechas
 /// de relleno (aunque un dígito esté mal leído), y las que tenga al lado en su
@@ -483,6 +745,7 @@ fn hallazgos(texto: &str) -> Vec<Hallazgo> {
         }
     }
     con_rotulo(texto, &mut todos);
+    claves(texto, &mut todos);
     // Estos dos no sueltan un documento por sí solos (ver `soltable::NUMEROS`),
     // pero en uno que el usuario libera se tachan como los demás.
     let mut desde = 0;
@@ -532,15 +795,30 @@ pub fn tachar(texto: &str) -> Option<String> {
     (!queda_algo(&out)).then_some(out)
 }
 
+/// El trozo `tramo` de `texto`, tachado **mirando el texto entero**: un número
+/// que el corte partió por la mitad no se reconoce en el trozo, y en el entero
+/// sí. `None` como [`tachar`], o si el tramo no es del texto.
+pub fn tachar_trozo(texto: &str, tramo: Range<usize>) -> Option<String> {
+    texto.get(tramo.clone())?;
+    tachar(&cambiar(texto, tramo))
+}
+
 fn pasada(texto: &str) -> String {
-    let mut out = String::with_capacity(texto.len());
-    let mut desde = 0;
+    cambiar(texto, 0..texto.len())
+}
+
+fn cambiar(texto: &str, tramo: Range<usize>) -> String {
+    let mut out = String::with_capacity(tramo.len());
+    let mut desde = tramo.start;
     for h in hallazgos(texto) {
-        out.push_str(&texto[desde..h.tramo.start]);
+        if h.tramo.end <= tramo.start || h.tramo.start >= tramo.end {
+            continue;
+        }
+        out.push_str(&texto[desde..h.tramo.start.max(desde)]);
         out.push_str(h.marca);
-        desde = h.tramo.end;
+        desde = h.tramo.end.min(tramo.end);
     }
-    out.push_str(&texto[desde..]);
+    out.push_str(&texto[desde..tramo.end]);
     out
 }
 
@@ -801,6 +1079,92 @@ mod tests {
             "Casero: [IBAN tachado]. Inquilino: [DNI o NIE tachado], \
              cuenta [IBAN tachado] y NIE [DNI o NIE tachado]."
         );
+    }
+
+    /// Lo que ni `content` clasifica: una contraseña escrita a mano.
+    #[test]
+    fn se_tacha_la_contrasena_que_anuncia_su_rotulo() {
+        for (texto, espera) in [
+            (
+                "usuario: admin\ncontraseña: Zarzamora-771",
+                "usuario: admin\ncontraseña: [contraseña tachada]",
+            ),
+            (
+                "Contraseña del wifi de casa: tres tristes tigres\nfin",
+                "Contraseña del wifi de casa: [contraseña tachada]\nfin",
+            ),
+            ("CLAVE = abc, y ya", "CLAVE = [contraseña tachada], y ya"),
+            (
+                "Contraseña:\n\nZarzamora\nfin",
+                "Contraseña:\n\n[contraseña tachada]\nfin",
+            ),
+            ("Contraseña – mariposa", "Contraseña – [contraseña tachada]"),
+            (
+                "Código de la alarma: 4821",
+                "Código de la alarma: [contraseña tachada]",
+            ),
+            ("PIN\n4821", "PIN\n[contraseña tachada]"),
+            ("El PIN 4821 abre", "El PIN [contraseña tachada] abre"),
+            (
+                "la contraseña es Zarza77.",
+                "la contraseña es [contraseña tachada]",
+            ),
+            (
+                "| contraseña | Zarza | casa |",
+                "| contraseña |[contraseña tachada]| casa |",
+            ),
+            (
+                "sitio,contraseña,nota\nwifi,Zarza,casa\ncorreo,Mora,trabajo\n\nfin",
+                "sitio,contraseña,nota\nwifi,[contraseña tachada],casa\n\
+                 correo,[contraseña tachada],trabajo\n\nfin",
+            ),
+            (
+                "api_key: abc\nusuario: ana",
+                "api_key: [contraseña tachada]\nusuario: ana",
+            ),
+        ] {
+            let una = t(texto).replace("| [", "|[").replace("] |", "]|");
+            assert_eq!(una, espera, "{texto}");
+            assert_eq!(t(&una), una, "tachar dos veces");
+        }
+        for s in [
+            "Cambia la contraseña cada año y no la apuntes.",
+            "La contraseña es obligatoria para entrar.",
+            "Un punto clave del contrato es la fianza.",
+        ] {
+            assert_eq!(t(s), s);
+        }
+    }
+
+    /// Partido por una tabla o por Markdown, o con un dígito mal leído.
+    #[test]
+    fn un_iban_partido_o_mal_leido_tambien() {
+        for s in [
+            "| ES91 | 2100 | 0418 | 4502 | 0005 | 1332 |",
+            "`ES91` `2100041845` `0200051332`",
+            "ES91_21000418450200051332",
+            "ES91/2100/0418/4502/0005/1332",
+            "E\u{200B}S\u{200B}9\u{200B}1\u{200B}21000418450200051332",
+            "al albañil: ES91 2100 0418 4502 0005 1339",
+        ] {
+            let una = t(s);
+            assert!(una.contains("[IBAN tachado]"), "{una}");
+            assert!(!una.contains(|c: char| c.is_ascii_digit()), "{una}");
+        }
+    }
+
+    /// Un corte por la mitad de un número: el trozo solo no lo sabe, el texto sí.
+    #[test]
+    fn un_trozo_se_tacha_mirando_el_texto_entero() {
+        let s = "Pagar en ES91 2100 0418 4502 0005 1332 antes del día 5.";
+        for fin in 12..s.find("antes").unwrap() {
+            let trozo = tachar_trozo(s, 0..fin).unwrap();
+            assert!(trozo.starts_with("Pagar en [IBAN tachado]"), "{trozo}");
+            assert!(!trozo.contains("2100"), "{trozo}");
+        }
+        let cola = tachar_trozo(s, 25..s.len()).unwrap();
+        assert_eq!(cola, "[IBAN tachado] antes del día 5.");
+        assert_eq!(tachar_trozo(s, 0..999), None);
     }
 
     /// Lo que `content` no ve por estar escrito de otra manera, aquí sí.

@@ -23,7 +23,7 @@ Se eligen sólo en la ventana, en Ajustes, y viene apagada.
 | `apagada` | Nada. |
 | `solo_localizar` | `localizar`, de lo normal. |
 | `localizar_y_leer` | Las tres herramientas, de lo normal. |
-| `localizar_y_leer_tachado` | Las tres, de lo normal y de lo sensible que se puede dar con sus números tachados: lo que sólo lo es por un IBAN, DNI o NIE, CURP, RFC, CLABE o tarjeta, y lo que el usuario liberó en su vista previa. |
+| `localizar_y_leer_tachado` | Las tres, de lo normal (también tachado, ver abajo) y de lo sensible que se puede dar con sus números tachados: lo que sólo lo es por un IBAN, DNI o NIE, CURP, RFC, CLABE o tarjeta, y lo que el usuario liberó en su vista previa. |
 
 ## Cómo se lanza
 
@@ -65,12 +65,14 @@ contestan nunca. Antes de `initialize`, `tools/list` y `tools/call` responden el
   "capabilities": { "tools": { "listChanged": false } },
   "serverInfo": { "name": "obrain", "title": "Orchestrator's Brain", "version": "2" },
   "instructions": "…",
-  "_meta": { "dev.obrain/aplicacion": "0.0.3" }
+  "_meta": { "dev.obrain/aplicacion": "0.0.3", "dev.obrain/posicion": "localizar_y_leer" }
 }
 ```
 
-`serverInfo.version` es la versión de este contrato. La de la aplicación va aparte, en `_meta`, y
-sólo informa. La versión de MCP es la que pidió el cliente, si es `2025-06-18`, `2025-03-26` o
+`serverInfo.version` es la versión de este contrato, la misma en las cuatro posiciones. La de la
+aplicación va aparte, en `_meta`, y sólo informa. `dev.obrain/posicion` es la posición del ajuste en
+ese momento, o `null` si la base no se pudo leer: Aetheris sólo le da a Claude `leer` y `documento` si es
+`localizar_y_leer_tachado` (su decisión 0022). Cada llamada vuelve a mirar el ajuste. La versión de MCP es la que pidió el cliente, si es `2025-06-18`, `2025-03-26` o
 `2024-11-05`; si no, `2025-06-18`.
 
 ### `tools/list`
@@ -115,7 +117,14 @@ Brain y no se da. En `localizar` y `documento` también es `true` si sólo se ta
 la ruta, que puede pasar con un documento normal y en cualquier posición: esa ruta no sirve para abrir
 el archivo.
 
-Se busca sobre el texto ya tachado: preguntar por un número contesta lo mismo esté o no en Brain.
+**En la cuarta posición también se tacha lo normal.** `content` clasifica con reglas estrictas, así que un
+IBAN mal escaneado o una contraseña apuntada a mano («Contraseña: …») caben en un documento normal. En esa
+posición, los pasajes de lo normal pasan por el mismo tachón, mirando el texto entero para que un corte no
+deje medio número, y llevan `tachado: true` si algo cambió. Y si el texto dice ser un informe médico, una
+nómina, un extracto o un documento de identidad, `leer` no lo da, aunque Brain lo tenga como normal:
+`localizar` sigue dando su nombre. En lo normal se busca sobre el texto original.
+
+De lo sensible se busca sobre el texto ya tachado: preguntar por un número contesta lo mismo esté o no en Brain.
 Nombres de personas, direcciones, cantidades y fechas no se tachan.
 
 ### Cuando no puede contestar
