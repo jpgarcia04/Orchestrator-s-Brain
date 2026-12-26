@@ -20,6 +20,10 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
   Aetheris los documentos protegidos sólo por un número, con el número tachado, y una copia sin lo
   reservado para un servidor en casa. Construidos los puntos 1 a 5 (la cuarta posición de la puerta,
   «dejar que la IA lo lea» y el contrato `2`). Sin publicar.
+- 2026-12-26: al presentarse, la puerta dice en qué posición está, para que Claude lea sólo si JP eligió
+  la cuarta. El primer ataque con documentos inventados encontró fugas en documentos normales (números en
+  tablas o mal leídos, contraseñas apuntadas en notas); en la cuarta posición ahora también se tachan.
+  Sin publicar.
 - 2026-12-08: #45, el texto también protege un documento por RFC, CLABE y número de la Seguridad
   Social ([ADR-0047](adr/0047-rfc-clabe-y-seguridad-social.md)). Sin publicar.
 - 2026-12-08: #44, esconder algo dentro de una carpeta no hace falta: ya lo hace «Marcar como
@@ -35,8 +39,8 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ### Espera a un agente
 
-- Pasar la batería de ataques de Aetheris contra la cuarta posición, con documentos inventados. Hasta
-  entonces no se enciende.
+- Pasar el ataque de Aetheris a la cuarta posición (`pruebas/test_puerta_tachado.py`) cada vez que cambie
+  el tachado: sin modelos ya pasa; con Claude de verdad se hace una vez en la laptop de JP.
 - Construir la copia para el servidor (ADR-0048, puntos 6 y 7), cuando toque la etapa 3.
 
 ### Bloqueado por
@@ -49,7 +53,7 @@ cada decisión, en [`adr/`](adr/); la historia de cada hito, en la
 
 ### Siguiente paso
 
-La batería de ataques contra la cuarta posición; después, publicar una sola vez con todo dentro.
+Publicar una sola vez con todo dentro, después del `git pull` de Aetheris.
 
 _Formato común del ecosistema de JP: las mismas secciones, con los mismos títulos, en la página de
 estado de cada repositorio, para que una persona, un agente o DevHQ sepa en un minuto en qué va.

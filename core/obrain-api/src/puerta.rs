@@ -49,7 +49,7 @@ use obrain_core::{Elegibles, EntityId, Store, TimePoint};
 use obrain_embed::embedder::{Embedder, ModelId, Role};
 use obrain_embed::fuse::{Ranking, rrf};
 use obrain_guard::soltable;
-use obrain_guard::tachado::tachar_nombre;
+use obrain_guard::tachado::{self, tachar_nombre};
 use std::cell::RefCell;
 
 /// El aviso fijo de cada respuesta (ADR-0038, ajuste 1). No cambia con la
@@ -840,7 +840,31 @@ pub fn leer(
             )?,
             None => lexicos.clone(),
         };
-        for p in todos {
+        // Lo normal también se tacha en la cuarta posición, que es la que deja
+        // salir texto del equipo: `content` clasifica con reglas estrictas, y un
+        // número mal leído o una contraseña apuntada a mano caben en un documento
+        // normal. Se mira el texto entero, no el trozo.
+        let entero = if posicion.con_tachado() && !f.tachado {
+            match obrain_extract::index::document_text(store.conn(), &f.entity)? {
+                // Y lo que dice ser de salud, una nómina, un extracto o una
+                // identidad no se lee, aunque ningún número lo hiciera sensible.
+                Some(t) if !tachado::frena(&t) => Some(t),
+                _ => continue,
+            }
+        } else {
+            None
+        };
+        let con_nombre_tachado = nombre != obrain_link::label(store, &f.entity, at);
+        for mut p in todos {
+            let mut tachado = f.tachado || con_nombre_tachado;
+            if let Some(t) = &entero {
+                let trozo = (t.get(p.span.0..p.span.1) == Some(p.text.as_str()))
+                    .then(|| tachado::tachar_trozo(t, p.span.0..p.span.1))
+                    .flatten();
+                let Some(trozo) = trozo else { continue };
+                tachado |= trozo != p.text;
+                p.text = trozo;
+            }
             let metodo = if lexicos.iter().any(|l| l.span == p.span) {
                 "bm25"
             } else {
@@ -853,7 +877,7 @@ pub fn leer(
                 metodo,
                 leido_ms: leido,
                 modificado_ms: modificado,
-                tachado: f.tachado,
+                tachado,
             });
         }
     }
