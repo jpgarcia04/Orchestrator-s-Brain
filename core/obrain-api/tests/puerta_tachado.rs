@@ -475,6 +475,54 @@ fn initialize_dice_la_posicion_del_ajuste() {
     }
 }
 
+/// Lo normal también pasa por el tachón en la cuarta: un número mal leído o una
+/// contraseña apuntada a mano caben en un documento normal. En las otras, el
+/// texto es el de siempre.
+#[test]
+fn lo_normal_tambien_se_tacha_en_la_cuarta() {
+    let p = Prueba::nueva("normal");
+    let mal_leido = "ES91 2100 0418 4502 0005 1339";
+    p.archivo(
+        "Casa/reforma.txt",
+        &format!("Presupuesto del burofax. Pagar al albañil en {mal_leido} en mayo."),
+    );
+    p.archivo(
+        "Casa/router.txt",
+        "Router del burofax.\nContraseña: Zarzamora-771\n",
+    );
+    p.archivo(
+        "Casa/apuntes.txt",
+        "Informe de urgencias. Llegó un burofax.\nJuicio clínico: vértigo posicional.",
+    );
+    let mut brain = p.indexar(None);
+    for r in ["Casa/reforma.txt", "Casa/router.txt", "Casa/apuntes.txt"] {
+        let e = id(brain.store(), &p, r);
+        assert_eq!(
+            brain.store().sensitivity(&e).unwrap(),
+            obrain_core::Sensitivity::Normal,
+            "{r}"
+        );
+    }
+    let textos = |p: &Prueba| {
+        let r = por_la_puerta(p, |s| puerta::leer(s, None, "burofax", 10, ahora())).unwrap();
+        r.pasajes
+    };
+    let v = textos(&p);
+    assert_eq!(v.len(), 2, "{v:?}");
+    assert!(v.iter().all(|x| x.tachado), "{v:?}");
+    let todo: String = v.iter().map(|x| x.texto.as_str()).collect();
+    assert!(todo.contains("[IBAN tachado] en mayo"), "{todo}");
+    assert!(todo.contains("[contraseña tachada]"), "{todo}");
+    for no in ["2100", "1339", "Zarzamora", "vértigo"] {
+        assert!(!todo.contains(no), "{no}: {todo}");
+    }
+
+    brain.set_gate_position(Posicion::LocalizarYLeer).unwrap();
+    let v = textos(&p);
+    assert_eq!(v.len(), 3);
+    assert!(v.iter().any(|x| x.texto.contains(mal_leido) && !x.tachado));
+}
+
 /// Abrir más, con PIN, pide la ventana desbloqueada; también esta posición.
 #[test]
 fn la_cuarta_posicion_pide_el_pin_y_viene_apagada() {

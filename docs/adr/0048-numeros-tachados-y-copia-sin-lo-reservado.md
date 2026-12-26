@@ -90,6 +90,11 @@ para la bóveda. Es distinto de bajarlo a normal, que además enseñaría los n�
   nombres, direcciones y cantidades salen.
 - El contrato sube a la versión `2`: cada documento y cada pasaje dice si viene `tachado`, para que
   Aetheris pueda contestar «ese número está en Brain» en vez de «no aparece».
+- **Lo normal también se tacha en la cuarta posición** (añadido el 2026-12-26, tras el primer ataque con
+  documentos inventados). Se escapaban un IBAN en una tabla o con un dígito mal leído, y la contraseña
+  apuntada en una nota, porque esos documentos eran normales. Ahora se tachan también las contraseñas que
+  un rótulo anuncia, y no se lee lo normal que dice ser de salud, una nómina, un extracto o una identidad.
+  **Sigue sin verse** una contraseña sin rótulo al lado, y un nombre o un diagnóstico escritos de paso.
 - Al presentarse, la puerta dice **en qué posición está**. La versión `2` es la misma en las cuatro, así
   que con ella sola Aetheris no sabría si el usuario encendió esto, y Claude leería lo normal nada más
   actualizar la app. Claude lee sólo con la cuarta, y el texto del ajuste lo dice.
